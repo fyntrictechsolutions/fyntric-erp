@@ -32,13 +32,15 @@ interface ResourcePageProps {
   intro?: React.ReactNode;
   /** Overrides the page title (e.g. "My Attendance"). */
   title?: string;
+  /** Extra buttons or links in the page header, before the New button (e.g. Hiring's Test papers). */
+  headerActions?: React.ReactNode;
 }
 
 /**
  * A complete list + create/edit screen for one module, driven by its definition
  * in src/config/modules. Respects the user's role for every button and query.
  */
-export function ResourcePage({ module, intro, title }: ResourcePageProps) {
+export function ResourcePage({ module, intro, title, headerActions }: ResourcePageProps) {
   const profile = useProfile();
   const settings = useSettings();
   const router = useRouter();
@@ -136,10 +138,15 @@ export function ResourcePage({ module, intro, title }: ResourcePageProps) {
         title={title ?? module.title}
         description={module.description}
         actions={
-          access.canCreate && (
-            <Button onClick={openCreate}>
-              <Plus className="size-4" aria-hidden /> {newLabel}
-            </Button>
+          (headerActions || access.canCreate) && (
+            <>
+              {headerActions}
+              {access.canCreate && (
+                <Button onClick={openCreate}>
+                  <Plus className="size-4" aria-hidden /> {newLabel}
+                </Button>
+              )}
+            </>
           )
         }
       />

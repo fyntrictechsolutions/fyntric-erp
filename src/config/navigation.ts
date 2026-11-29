@@ -1,4 +1,4 @@
-import { BarChart3, Banknote, ClipboardCheck, FileStack, History, Images, LayoutDashboard, LifeBuoy, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BarChart3, Banknote, FileStack, History, Images, LayoutDashboard, LifeBuoy, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
 import { MODULES } from "@/config/modules";
 import { canRead, INTERNAL_ROLES, type ModuleKey, type Role } from "@/config/roles";
 
@@ -32,7 +32,6 @@ export const NAVIGATION: NavSection[] = [
       moduleItem("attendance", { roles: INTERNAL_ROLES }),
       moduleItem("leave", { roles: INTERNAL_ROLES }),
       moduleItem("candidates"),
-      { label: "Aptitude tests", href: "/hr/exams", icon: ClipboardCheck, module: "exams" },
       { label: "Payroll", href: "/hr/payroll", icon: Banknote, module: "payroll" },
     ],
   },
