@@ -10,7 +10,7 @@ import { BackLink, DetailGrid, Loading, NotFound, WithRecordId } from "@/compone
 import { NoAccess } from "@/components/resource/ModulePage";
 import { friendlyError } from "@/components/resource/RecordEditor";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
+import { Button, buttonClasses } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { inputClasses, labelClasses } from "@/components/ui/fieldStyles";
@@ -41,7 +41,18 @@ const SAMPLE = `{
   ]
 }`;
 
-/** HR > Aptitude tests: the question papers used for candidates' online tests. */
+/** The Test papers button at the top of the Hiring page, for people who manage papers. */
+export function TestPapersLink() {
+  const profile = useProfile();
+  if (!canRead(profile.role, "exams")) return null;
+  return (
+    <Link href="/hr/hiring/tests" className={buttonClasses("secondary")}>
+      <ClipboardCheck className="size-4" aria-hidden /> Test papers
+    </Link>
+  );
+}
+
+/** Hiring > Test papers: the question papers used for candidates' online aptitude tests. */
 export function ExamPapersPage() {
   const profile = useProfile();
   const { data, loading, allowed } = useModuleRecords<ExamPaper>("exams", profile);
@@ -51,9 +62,10 @@ export function ExamPapersPage() {
 
   return (
     <div className="animate-fade-up">
+      <BackLink href="/hr/hiring" label="Hiring" />
       <PageHeader
-        title="Aptitude tests"
-        description="Question papers for online tests. Send a test to a candidate from their page under Hiring."
+        title="Test papers"
+        description="Question papers for online aptitude tests. Send a test to a candidate from the Aptitude test tab on their page."
         actions={
           canCreate && (
             <Button onClick={() => setImporting(true)}>
@@ -71,7 +83,7 @@ export function ExamPapersPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
           {data.map((p) => (
-            <Link key={p.id} href={`/hr/exams/view?id=${p.id}`} className="block">
+            <Link key={p.id} href={`/hr/hiring/tests/view?id=${p.id}`} className="block">
               <Card className="h-full p-5 transition-colors hover:border-brand-500/50">
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-medium text-foreground">{p.title}</p>
@@ -119,7 +131,7 @@ function ImportPaper({ onClose, paper }: { onClose: () => void; paper?: ExamPape
         onClose();
       } else {
         const ref = await loggedAdd(collection(db(), "exams"), { ...parsed, userId: profile.id, userName: profile.displayName, createdBy: profile.id, createdAt: now, updatedAt: now });
-        router.push(`/hr/exams/view?id=${ref.id}`);
+        router.push(`/hr/hiring/tests/view?id=${ref.id}`);
       }
     } catch (e) {
       setError(friendlyError(e));
@@ -198,7 +210,7 @@ function ExamPaperDetail({ id }: { id: string }) {
   const remove = async () => {
     try {
       await loggedDelete(doc(db(), "exams", id));
-      router.push("/hr/exams");
+      router.push("/hr/hiring/tests");
     } catch (e) {
       setError(friendlyError(e));
     }
@@ -210,7 +222,7 @@ function ExamPaperDetail({ id }: { id: string }) {
 
   return (
     <div className="animate-fade-up">
-      <BackLink href="/hr/exams" label="All papers" />
+      <BackLink href="/hr/hiring/tests" label="All test papers" />
       <PageHeader
         title={paper.title}
         description={`${paper.questions.length} questions · ${paper.durationMin} minutes`}

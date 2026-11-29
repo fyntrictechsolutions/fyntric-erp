@@ -60,8 +60,8 @@ function SendTest({ candidate, canEdit }: { candidate: BaseRecord; canEdit: bool
         <EmptyState
           icon={ClipboardCheck}
           title="No question paper to send"
-          description="Import a question paper under HR > Aptitude tests first."
-          action={<Link href="/hr/exams" className="text-sm font-medium text-accent hover:underline">Go to Aptitude tests</Link>}
+          description="Import a question paper first, under Hiring > Test papers."
+          action={<Link href="/hr/hiring/tests" className="text-sm font-medium text-accent hover:underline">Go to Test papers</Link>}
         />
       </Card>
     );

@@ -9,10 +9,10 @@ import { canRead, type ModuleKey } from "@/config/roles";
 import { ResourcePage } from "./ResourcePage";
 
 /** Route entry for a module: checks the role can open it, then shows its list screen. */
-export function ModulePage({ module, intro }: { module: ModuleKey; intro?: React.ReactNode }) {
+export function ModulePage({ module, intro, headerActions }: { module: ModuleKey; intro?: React.ReactNode; headerActions?: React.ReactNode }) {
   const profile = useProfile();
   if (!canRead(profile.role, module)) return <NoAccess />;
-  return <ResourcePage module={getModule(module)} intro={intro} />;
+  return <ResourcePage module={getModule(module)} intro={intro} headerActions={headerActions} />;
 }
 
 export function NoAccess() {
