@@ -56,6 +56,7 @@ export type ModuleKey =
   | "attendance"
   | "leave"
   | "candidates"
+  | "exams"
   | "salaries"
   | "payroll"
   | "exits"
@@ -144,6 +145,8 @@ export const PERMISSIONS: Record<ModuleKey, Record<Role, ModulePermission>> = {
   }),
   // Hiring, pay and exits are HR's own work: Admin and HR Manager only.
   candidates: row({ hr_manager: FULL }),
+  // Aptitude test papers hold their answer keys, so only the people who run hiring see them.
+  exams: row({ hr_manager: FULL }),
   salaries: row({ hr_manager: FULL }),
   // HR runs payroll; everyone on the team sees their own paid payslips (matched on the payslip's accountId).
   payroll: row({ ...staffWide({ read: "own", create: false, update: "none", delete: "none" }), hr_manager: FULL }),
@@ -199,6 +202,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   attendance: "Attendance",
   leave: "Leave",
   candidates: "Hiring (candidates)",
+  exams: "Aptitude tests",
   salaries: "Salary structure",
   payroll: "Payroll",
   exits: "Resignations",

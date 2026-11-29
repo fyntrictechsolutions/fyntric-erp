@@ -33,7 +33,7 @@ export const candidatesModule: ModuleDefinition = {
   detailHref: (id) => `/hr/hiring/view?id=${id}`,
   statusField: "stage",
   searchFields: ["fullName", "email", "phone", "designation", "source"],
-  columns: ["fullName", "designation", "experienceYears", "source", "appliedDate", "stage"],
+  columns: ["fullName", "designation", "experienceYears", "source", "appliedDate", "aptitudeScore", "stage"],
   fields: [
     { name: "fullName", label: "Full name", type: "text", required: true },
     { name: "email", label: "Email", type: "email", required: true, help: "Use their Google account; they sign in with it if hired." },
@@ -48,6 +48,7 @@ export const candidatesModule: ModuleDefinition = {
     { name: "currentCtc", label: "Current CTC (yearly)", type: "currency", min: 0 },
     { name: "expectedCtc", label: "Expected CTC (yearly)", type: "currency", min: 0 },
     { name: "noticePeriod", label: "Notice period at current job", type: "text", placeholder: "e.g. 30 days" },
+    { name: "aptitudeScore", label: "Aptitude test", type: "text", computed: true, help: "Set from the Aptitude test tab." },
     { name: "stage", label: "Stage", type: "select", defaultValue: "applied", options: CANDIDATE_STAGES },
     { name: "address", label: "Address", type: "textarea", wide: true },
     { name: "education", label: "Educational qualifications", type: "textarea", wide: true, placeholder: "Degree, college, year, score" },

@@ -187,6 +187,53 @@ service cloud.firestore {
       allow delete: if hasRole(['admin', 'hr_manager']);
     }
 
+    // Aptitude test papers, with their answer keys: Admin and HR only.
+    match /exams/{id} {
+      allow read: if hasRole(['admin', 'hr_manager']);
+      allow create: if hasRole(['admin', 'hr_manager']) && createsOwn();
+      allow update: if hasRole(['admin', 'hr_manager']) && keepsOwner();
+      allow delete: if hasRole(['admin', 'hr_manager']);
+    }
+
+    // One candidate's online test, opened by link without signing in. It holds the questions (never the
+    // answers). Anyone with the link (a long random id) can read that one test; nobody can list them.
+    // The candidate can start it once before the link expires, then save answers and submit only until
+    // their time runs out (plus 30 seconds for a slow connection), measured on the server's clock.
+    match /examInvites/{token} {
+      allow get: if true;
+      allow list: if hasRole(['admin', 'hr_manager']);
+      allow create: if hasRole(['admin', 'hr_manager']) && token.size() >= 20
+        && request.resource.data.status == 'invited'
+        && request.resource.data.answers.size() == 0
+        && request.resource.data.tabSwitches == 0
+        && request.resource.data.durationMin is int
+        && request.resource.data.expiresAt is timestamp;
+      allow update: if hasRole(['admin', 'hr_manager']) || examStart() || examSave();
+      allow delete: if hasRole(['admin', 'hr_manager']);
+    }
+
+    function examStart() {
+      return resource.data.status == 'invited'
+        && request.time < resource.data.expiresAt
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'startedAt'])
+        && request.resource.data.status == 'started'
+        && request.resource.data.startedAt == request.time;
+    }
+
+    function examSave() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      let next = request.resource.data;
+      return resource.data.status == 'started'
+        && request.time < resource.data.startedAt + duration.value(resource.data.durationMin * 60 + 30, 's')
+        && changed.hasOnly(['answers', 'tabSwitches', 'status', 'submittedAt'])
+        && next.answers is map
+        && next.answers.size() <= resource.data.questions.size()
+        && next.tabSwitches is int
+        && next.tabSwitches >= resource.data.tabSwitches
+        && ((next.status == 'started' && !changed.hasAny(['submittedAt']))
+          || (next.status == 'submitted' && next.submittedAt == request.time));
+    }
+
     // One document per employee: current structure plus history.
     match /salaries/{employeeId} {
       allow read, write: if hasRole(['admin', 'hr_manager']);

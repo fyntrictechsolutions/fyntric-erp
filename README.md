@@ -4,7 +4,7 @@ Internal ERP for **Fyntric Tech IT Solutions**: people, sales, delivery and fina
 
 | Area | What's in it |
 | --- | --- |
-| **HR** | Employee directory with a daily "Today" summary, check-in / check-out, monthly attendance reports, leave with HR approval, salary structures with revision history, hiring (candidates, interview phases, offer letters, convert to team member) and resignations |
+| **HR** | Employee directory with a daily "Today" summary, check-in / check-out, monthly attendance reports, leave with HR approval, salary structures with revision history, hiring (candidates, timed online aptitude tests with automatic scoring, interview phases, offer letters, convert to team member) and resignations |
 | **Sales** | Leads pipeline (with one-click "convert to client"), client companies |
 | **Delivery** | Projects with client, manager, deadline and progress; timesheets |
 | **Finance** | GST invoices with paid / outstanding tracking, expenses with approval and reimbursement |

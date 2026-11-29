@@ -9,7 +9,7 @@ import { deleteApp, initializeApp } from "firebase/app";
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from "firebase/auth";
 import { connectStorageEmulator, deleteObject, getBytes, getStorage, ref, uploadBytes } from "firebase/storage";
 import {
-  addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, query, serverTimestamp, setDoc, updateDoc, where,
+  addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, query, serverTimestamp, setDoc, Timestamp, updateDoc, where,
 } from "firebase/firestore";
 
 const PROJECT = "demo-fyntric";
@@ -89,6 +89,64 @@ describe("hiring, salaries and exits", () => {
     const ref = await addDoc(collection(hr.db, "candidates"), { fullName: "C", email: "c@test.dev", userId: hr.uid });
     assert.equal(await allowed(updateDoc(doc(hr.db, "candidates", ref.id), { stage: "interviewing", "interviews.phase1": { status: "passed" } })), true);
     for (const r of ["project_manager", "staff", "investor", "viewer"]) assert.equal(await allowed(getDocs(collection(users[r].db, "candidates"))), false, r);
+  });
+  test("aptitude papers (with answer keys) are HR and admin only", async () => {
+    const hr = users.hr_manager;
+    const paper = { title: "Set A", durationMin: 60, questions: [{ id: "q1", section: "S", text: "?", options: ["a", "b"], answer: 1 }], userId: hr.uid };
+    assert.equal(await allowed(setDoc(doc(hr.db, "exams", "set-a"), paper)), true);
+    assert.equal(await allowed(getDoc(doc(users.admin.db, "exams", "set-a"))), true);
+    for (const r of ["project_manager", "sales", "staff", "client", "investor", "viewer"]) assert.equal(await allowed(getDoc(doc(users[r].db, "exams", "set-a"))), false, r);
+    const anonApp = initializeApp({ apiKey: "demo", projectId: PROJECT }, `anon-exam-${Math.random()}`);
+    apps.push(anonApp);
+    const anon = getFirestore(anonApp);
+    connectFirestoreEmulator(anon, "127.0.0.1", 8080);
+    assert.equal(await allowed(getDoc(doc(anon, "exams", "set-a"))), false);
+  });
+  test("a candidate takes an online test by link: start once, save until time runs out", async () => {
+    const hr = users.hr_manager;
+    const anonApp = initializeApp({ apiKey: "demo", projectId: PROJECT }, `anon-invite-${Math.random()}`);
+    apps.push(anonApp);
+    const anon = getFirestore(anonApp);
+    connectFirestoreEmulator(anon, "127.0.0.1", 8080);
+    const token = "examtoken0123456789abcdefghijkl";
+    const invite = {
+      paperId: "set-a", title: "Set A", candidateId: "c1", candidateName: "C", companyName: "F", durationMin: 60, instructions: "",
+      questions: [{ id: "q1", section: "S", text: "?", options: [{ i: 0, text: "a" }, { i: 1, text: "b" }] }],
+      status: "invited", expiresAt: Timestamp.fromMillis(Date.now() + 864e5), startedAt: null, submittedAt: null, answers: {}, tabSwitches: 0, createdAt: 1,
+    };
+    // Only HR/admin create links, with a long token, and a new link can't carry answers.
+    assert.equal(await allowed(setDoc(doc(users.staff.db, "examInvites", token), invite)), false);
+    assert.equal(await allowed(setDoc(doc(hr.db, "examInvites", "short"), invite)), false);
+    assert.equal(await allowed(setDoc(doc(hr.db, "examInvites", token), { ...invite, answers: { q1: 1 } })), false);
+    assert.equal(await allowed(setDoc(doc(hr.db, "examInvites", token), invite)), true);
+    // The candidate opens it by link but can't list links.
+    assert.equal(await allowed(getDoc(doc(anon, "examInvites", token))), true);
+    assert.equal(await allowed(getDocs(collection(anon, "examInvites"))), false);
+    assert.equal(await allowed(getDocs(collection(users.staff.db, "examInvites"))), false);
+    // No answering before starting, no back-dated start, no changing the questions.
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", token), { answers: { q1: 1 } })), false);
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", token), { status: "started", startedAt: Timestamp.fromMillis(Date.now() + 36e5) })), false);
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", token), { status: "started", startedAt: serverTimestamp(), durationMin: 600 })), false);
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", token), { status: "started", startedAt: serverTimestamp() })), true);
+    // Starting again (resetting the clock) is refused.
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", token), { status: "started", startedAt: serverTimestamp() })), false);
+    // Saving answers works; changing the questions or hiding tab switches doesn't.
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", token), { answers: { q1: 1 }, tabSwitches: 1 })), true);
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", token), { tabSwitches: 0 })), false);
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", token), { questions: [] })), false);
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", token), { answers: { q1: 0 }, status: "submitted", submittedAt: serverTimestamp() })), true);
+    // After submitting, nothing changes.
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", token), { answers: { q1: 1 } })), false);
+    // Once the time is over, saving is refused even if never submitted.
+    const late = "examtoken-late-0123456789abcdefg";
+    await admin.doc(`examInvites/${late}`).set({ ...invite, expiresAt: new Date(Date.now() + 864e5), status: "started", startedAt: new Date(Date.now() - 61 * 60_000) });
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", late), { answers: { q1: 1 } })), false);
+    // An expired link can't be started.
+    const old = "examtoken-old-0123456789abcdefgh";
+    await admin.doc(`examInvites/${old}`).set({ ...invite, expiresAt: new Date(Date.now() - 1000) });
+    assert.equal(await allowed(updateDoc(doc(anon, "examInvites", old), { status: "started", startedAt: serverTimestamp() })), false);
+    // HR can withdraw links.
+    assert.equal(await allowed(deleteDoc(doc(hr.db, "examInvites", old))), true);
   });
   test("salaries and exits: HR and admin only", async () => {
     assert.equal(await allowed(setDoc(doc(users.hr_manager.db, "salaries", "emp1"), { current: { total: 50000 } })), true);
