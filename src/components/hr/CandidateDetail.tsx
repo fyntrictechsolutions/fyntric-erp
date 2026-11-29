@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ShareInvite } from "@/components/admin/UsersAdmin";
 import { useProfile } from "@/components/auth/AuthProvider";
+import { CandidateAptitude } from "@/components/hr/CandidateAptitude";
 import { BackLink, DetailGrid, Loading, NotFound, RecordFields, Tabs, WithRecordId } from "@/components/common/DetailShell";
 import { FileList } from "@/components/common/FileList";
 import { NoAccess } from "@/components/resource/ModulePage";
@@ -35,7 +36,7 @@ export function CandidateDetailPage() {
   return <WithRecordId>{(id) => <CandidateDetail id={id} />}</WithRecordId>;
 }
 
-type Tab = "details" | "interviews";
+type Tab = "details" | "aptitude" | "interviews";
 
 export interface Interview {
   interviewerId?: string | null;
@@ -107,6 +108,7 @@ function CandidateDetail({ id }: { id: string }) {
       <Tabs<Tab>
         tabs={[
           { value: "details", label: "Basic details" },
+          { value: "aptitude", label: "Aptitude test" },
           { value: "interviews", label: "Interview schedule" },
         ]}
         value={tab}
@@ -117,6 +119,8 @@ function CandidateDetail({ id }: { id: string }) {
         <Card className="p-5 sm:p-6">
           <RecordFields module={candidatesModule} record={c} role={profile.role} />
         </Card>
+      ) : tab === "aptitude" ? (
+        <CandidateAptitude candidate={c} canEdit={canEdit} />
       ) : (
         <div className="space-y-6">
           {INTERVIEW_PHASES.map((p) => (

@@ -21,6 +21,7 @@ Legend: **Full** = view, add, edit, delete all records · **View** = read-only, 
 | My Attendance (check in/out) | Own | Own | Own | Own | Own | – | – | – |
 | Leave | Full (approves) | View all, edit own | Full (approves) | Own | Own | – | View | View |
 | Hiring (candidates) | Full | – | Full | – | – | – | – | – |
+| Aptitude tests | Full | – | Full | – | – | – | – | – |
 | Salary structure | Full | – | Full | – | – | – | – | – |
 | Resignations | Full | – | Full | – | – | – | – | – |
 | Leads and follow-ups | Full | View | – | Full | – | – | – | View |
@@ -42,6 +43,7 @@ Legend: **Full** = view, add, edit, delete all records · **View** = read-only, 
 
 - New sign-ups are **pending** and see nothing until an admin gives them a role. Nobody can set their own role.
 - **Invitations** (`invites/{email}`) let an admin set the role in advance. The person gets it on first sign-in only if their email is verified (Google sign-in) and matches; the rules check the role, client and employee link against the invitation.
+- **Aptitude tests**: question papers (`exams`) hold their answer keys, so only Admin and HR Manager can read them. A candidate's test (`examInvites/{token}`) opens by link without signing in and holds only the questions. Anyone with the link can start it once before it expires, then save answers and submit only until their time runs out (plus 30 seconds), checked against the server's clock. Nobody can list tests except Admin and HR.
 - **HR Manager** can create employee records (not edit them) and invitations only for the Other Staff role with no client link, so a hired candidate can be converted into a team member.
 - **Files** (certificates, signed offers) are stored in the `files` collection as data (under 1 MB each) because Firebase Storage needs the paid plan. Only Admin and HR can read or delete them.
 - **Activity log** (`logs`): everyone signed in adds entries for their own sign-ins and changes, stamped with the server time. Nobody can edit or delete an entry, and only Admin can read them.
