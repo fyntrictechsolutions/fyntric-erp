@@ -119,7 +119,7 @@ const BUSINESS_FIELDS: { key: keyof BusinessSettings; label: string; placeholder
   { key: "gstin", label: "GSTIN", placeholder: "32ABCDE1234F1Z5" },
   { key: "pan", label: "PAN" },
   { key: "invoicePrefix", label: "Invoice number prefix", help: "e.g. INV gives numbers like INV-202611-4821" },
-  { key: "estimatePrefix", label: "Estimate number prefix", help: "e.g. EST" },
+  { key: "estimatePrefix", label: "Quick estimate number prefix", help: "e.g. EST" },
   { key: "upiId", label: "UPI ID", placeholder: "fyntric@okicici" },
   { key: "bankName", label: "Bank name" },
   { key: "accountName", label: "Account name" },
@@ -134,7 +134,7 @@ function BusinessTab({ onState }: { onState: (s: SaveState) => void }) {
   return (
     <Card className="p-5 sm:p-6">
       <h2 className="font-display text-base font-semibold text-foreground">Business details</h2>
-      <p className="mb-5 text-sm text-muted">Shown on estimates, invoices, receipts, offer letters and payslips.</p>
+      <p className="mb-5 text-sm text-muted">Shown on quick estimates, invoices, receipts, offer letters and payslips.</p>
       <LogoField value={values.logo} onChange={(v) => set("logo", v, true)} />
       <div className="grid gap-4 sm:grid-cols-2">
         {BUSINESS_FIELDS.map((f) => (
@@ -455,7 +455,7 @@ function DefaultsTab({ onState }: { onState: (s: SaveState) => void }) {
   return (
     <div className="space-y-6">
       <Card className="p-5 sm:p-6">
-        <h2 className="mb-5 font-display text-base font-semibold text-foreground">Office and estimates</h2>
+        <h2 className="mb-5 font-display text-base font-semibold text-foreground">Office and quick estimates</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="a-hours" className={labelClasses}>Working hours a day</label>
@@ -476,11 +476,11 @@ function DefaultsTab({ onState }: { onState: (s: SaveState) => void }) {
             <input id="a-tax" type="number" min={0} max={100} className={inputClasses} value={values.defaultTaxRate} onChange={(e) => set("defaultTaxRate", num(e.target.value))} />
           </div>
           <div>
-            <label htmlFor="a-valid" className={labelClasses}>Estimate valid for (days)</label>
+            <label htmlFor="a-valid" className={labelClasses}>Quick estimate valid for (days)</label>
             <input id="a-valid" type="number" min={1} className={inputClasses} value={values.estimateValidityDays} onChange={(e) => set("estimateValidityDays", num(e.target.value))} />
           </div>
           <div className="sm:col-span-3">
-            <label htmlFor="a-terms" className={labelClasses}>Default estimate terms</label>
+            <label htmlFor="a-terms" className={labelClasses}>Default quick estimate terms</label>
             <textarea id="a-terms" rows={4} className={inputClasses} value={values.estimateTerms} onChange={(e) => set("estimateTerms", e.target.value)} />
           </div>
         </div>

@@ -260,8 +260,8 @@ function Sales({ data, fy }: { data: Data; fy: number }) {
       <Tiles
         items={[
           { label: "Invoiced (before GST)", value: money(inv.reduce((s, r) => s + n(r.amount), 0)), hint: `${inv.length} invoices` },
-          { label: "Estimates sent", value: String(est.filter((e) => e.status !== "draft").length), hint: `${money(est.reduce((s, r) => s + n(r.total), 0))} quoted` },
-          { label: "Estimates approved", value: String(approved.length), hint: decided.length ? `${Math.round((approved.length / decided.length) * 100)}% of decided` : "None decided yet" },
+          { label: "Quick estimates sent", value: String(est.filter((e) => e.status !== "draft").length), hint: `${money(est.reduce((s, r) => s + n(r.total), 0))} quoted` },
+          { label: "Quick estimates approved", value: String(approved.length), hint: decided.length ? `${Math.round((approved.length / decided.length) * 100)}% of decided` : "None decided yet" },
           data.can("leads")
             ? { label: "New leads", value: String(leads.length), hint: `${won} won` }
             : { label: "Approved value", value: money(approved.reduce((s, r) => s + n(r.total), 0)) },
@@ -269,7 +269,7 @@ function Sales({ data, fy }: { data: Data; fy: number }) {
       />
       <Table title="Sales by client" cols={[{ label: "Client" }]} rows={byClient.map(([c, v]) => [<Bar key={c} label={c} value={v} max={maxClient} text={money(v)} />])} />
       <Table
-        title="Estimates by status"
+        title="Quick estimates by status"
         cols={[{ label: "Status" }, { label: "Count", align: "right" }, { label: "Value (incl. GST)", align: "right" }]}
         rows={ESTIMATE_STATUS.map((s) => {
           const list = est.filter((e) => e.status === s.value);

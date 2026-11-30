@@ -35,7 +35,7 @@ export const NAVIGATION: NavSection[] = [
       { label: "Payroll", href: "/hr/payroll", icon: Banknote, module: "payroll" },
     ],
   },
-  { title: "Sales", items: [moduleItem("leads"), moduleItem("estimates"), { label: "Documents", href: "/crm/documents", icon: FileStack, module: "documents" }, moduleItem("clients"), moduleItem("products"), { label: "Gallery", href: "/crm/gallery", icon: Images, module: "salesGallery" }] },
+  { title: "Sales", items: [moduleItem("leads"), { label: "Documents", href: "/crm/documents", icon: FileStack, module: "documents" }, moduleItem("clients"), moduleItem("products"), { label: "Gallery", href: "/crm/gallery", icon: Images, module: "salesGallery" }] },
   { title: "Delivery", items: [moduleItem("projects"), moduleItem("timesheets")] },
   { title: "Purchases", items: [moduleItem("purchases"), moduleItem("suppliers")] },
   { title: "Finance", items: [moduleItem("invoices"), moduleItem("recurring"), moduleItem("payments"), moduleItem("expenses")] },

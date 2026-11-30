@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
+import { AdminDeleteButton } from "@/components/common/AdminDeleteButton";
 import { BackLink, Loading, NotFound, WithRecordId } from "@/components/common/DetailShell";
 import { NoAccess } from "@/components/resource/ModulePage";
 import { friendlyError } from "@/components/resource/RecordEditor";
@@ -121,6 +122,16 @@ function DocumentView({ id }: { id: string }) {
                   <Pencil className="size-4" /> Edit
                 </Button>
               )}
+              {!d.template && (
+                <AdminDeleteButton
+                  what={`${d.title}${d.shareToken ? " (its shared link stops working too)" : ""}`}
+                  onError={setError}
+                  onDelete={async () => {
+                    await deleteDocument(d);
+                    router.push(back.href);
+                  }}
+                />
+              )}
             </div>
           )}
         </div>
@@ -135,16 +146,6 @@ function DocumentView({ id }: { id: string }) {
         <DocEditor
           d={d}
           onDone={() => setEditing(false)}
-          onDelete={
-            d.template
-              ? undefined
-              : () =>
-                  void run(async () => {
-                    if (!window.confirm(`Delete ${d.title}? Its shared link stops working too.`)) return;
-                    await deleteDocument(d);
-                    router.push(back.href);
-                  })
-          }
         />
       ) : (
         <DocumentSheet doc={d} business={settings.business} highlights={d.id === PROFILE_ID ? highlightsFrom(cases.data) : undefined} />
@@ -451,7 +452,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
             </div>
             <div className="sm:col-span-2">
               <label htmlFor="dc-revnote" className={labelClasses}>Revision note</label>
-              <input id="dc-revnote" className={inputClasses} value={revisionNote} onChange={(e) => setRevisionNote(e.target.value)} placeholder="e.g. replaces initial estimate" />
+              <input id="dc-revnote" className={inputClasses} value={revisionNote} onChange={(e) => setRevisionNote(e.target.value)} placeholder="e.g. replaces quick estimate" />
             </div>
           </>
         )}
@@ -480,7 +481,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
                 {(
                   [
                     ["hourly", "Hourly breakdown", "Hours per task × rate"],
-                    ["fixed", "Fixed price", "A total, or the lead's estimate"],
+                    ["fixed", "Fixed price", "A total, or the lead's quick estimate"],
                   ] as const
                 ).map(([v, label, hint]) => (
                   <button
@@ -507,7 +508,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
                 {deal && (
                   <>
                     <div className="sm:col-span-2">
-                      <label htmlFor="dc-est" className={labelClasses}>Price from estimate</label>
+                      <label htmlFor="dc-est" className={labelClasses}>Price from quick estimate</label>
                       <select
                         id="dc-est"
                         className={inputClasses}
@@ -529,11 +530,11 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
                           </option>
                         ))}
                       </select>
-                      <p className="mt-1 text-xs text-subtle">Copies the estimate&apos;s lines and fills the total from its one-time charges. Pick it again after changing the estimate to refresh them.</p>
+                      <p className="mt-1 text-xs text-subtle">Copies the quick estimate&apos;s lines and fills the total from its one-time charges. Pick it again after changing the quick estimate to refresh them.</p>
                     </div>
                     <div>
                       <label htmlFor="dc-total" className={labelClasses}>Total project cost (₹)</label>
-                      <input id="dc-total" type="number" min={0} className={inputClasses} value={totalPrice} onChange={(e) => setTotalPrice(e.target.value)} placeholder="From the estimate" />
+                      <input id="dc-total" type="number" min={0} className={inputClasses} value={totalPrice} onChange={(e) => setTotalPrice(e.target.value)} placeholder="From the quick estimate" />
                     </div>
                     <label className="flex items-center gap-2 self-end pb-2 text-sm text-body">
                       <input type="checkbox" className="size-4 accent-brand-600" checked={showItems} onChange={(e) => setShowItems(e.target.checked)} />

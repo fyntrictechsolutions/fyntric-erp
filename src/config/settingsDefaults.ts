@@ -151,7 +151,7 @@ export const DEFAULT_APP: AppSettings = {
   officeCloseTime: "18:30",
   defaultTaxRate: 18,
   estimateValidityDays: 15,
-  estimateTerms: "50% advance to start the work, balance on delivery.\nPrices are exclusive of GST unless stated.\nThis estimate is valid until the date shown above.",
+  estimateTerms: "50% advance to start the work, balance on delivery.\nPrices are exclusive of GST unless stated.\nThis quick estimate is valid until the date shown above.",
   commissionSlabs: [
     { upTo: 100000, rate: 1 },
     { upTo: 1000000, rate: 3 },
@@ -172,7 +172,7 @@ export const LIST_META: Record<keyof ListSettings, { label: string; help: string
   leadSources: { label: "Lead sources", help: "Where a lead came from." },
   followupModes: { label: "Follow-up modes", help: "How a follow-up happens (call, Meet…)." },
   productCategories: { label: "Product & service categories", help: "Groups on the Products & services page." },
-  units: { label: "Units", help: "Units for products and estimate lines." },
+  units: { label: "Units", help: "Units for products and quick estimate lines." },
   expenseCategories: { label: "Expense categories", help: "Categories for expense claims." },
   purchaseCategories: { label: "Purchase categories", help: "Categories for purchase bills." },
   supplierCategories: { label: "Supplier categories", help: "What a supplier provides." },

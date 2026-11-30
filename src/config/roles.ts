@@ -38,7 +38,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   admin: "Runs the company account: everything, including users, settings, purchases and payments.",
   project_manager: "Owns projects and timesheets, edits attendance, and can see sales and finance for delivery.",
   hr_manager: "Runs hiring, salaries, payroll, resignations and leave approvals, and sees the team's employee records and attendance.",
-  sales: "Works leads, follow-ups, estimates, clients and invoices, and records payments received.",
+  sales: "Works leads, follow-ups, quick estimates, clients and invoices, and records payments received.",
   staff: "Checks in, applies for leave, logs timesheets, claims expenses, and works on the projects whose team they're in.",
   client: "Sees only their own company's projects and invoices.",
   investor: "Read-only view of the business: projects, finance, purchases and reports.",
@@ -155,14 +155,15 @@ export const PERMISSIONS: Record<ModuleKey, Record<Role, ModulePermission>> = {
   // Sales
   leads: row({ sales: FULL, project_manager: READ_ALL, viewer: READ_ALL }),
   followups: row({ sales: FULL, project_manager: READ_ALL, viewer: READ_ALL }),
-  estimates: row({ sales: FULL, project_manager: READ_ALL, investor: READ_ALL, viewer: READ_ALL }),
+  // Only admins delete documents of any kind (quick estimates, proposals, NDAs, agreements, invoices).
+  estimates: row({ sales: { read: "all", create: true, update: "all", delete: "none" }, project_manager: READ_ALL, investor: READ_ALL, viewer: READ_ALL }),
   clients: row({ sales: FULL, project_manager: READ_ALL, investor: READ_ALL, viewer: READ_ALL }),
   // Other Staff (engineering) don't see selling prices or sales material: the Sales section is hidden for them.
   products: row({ ...staffWide(READ_ALL), staff: NONE, sales: FULL, investor: READ_ALL, viewer: READ_ALL }),
   // Files about products (photos, brochures, demo videos): same people as the price list.
   salesGallery: row({ ...staffWide(READ_ALL), staff: NONE, sales: FULL, investor: READ_ALL, viewer: READ_ALL }),
   // Company profile, case studies, NDAs, questionnaires, proposals and agreements.
-  documents: row({ sales: FULL, project_manager: READ_ALL }),
+  documents: row({ sales: { read: "all", create: true, update: "all", delete: "none" }, project_manager: READ_ALL }),
 
   // Delivery
   // Other Staff see only the projects whose team they're in.
@@ -208,7 +209,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   exits: "Resignations",
   leads: "Leads",
   followups: "Lead follow-ups",
-  estimates: "Estimates",
+  estimates: "Quick estimates",
   clients: "Clients",
   products: "Products & services",
   salesGallery: "Sales gallery",

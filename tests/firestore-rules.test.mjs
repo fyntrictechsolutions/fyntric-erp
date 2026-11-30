@@ -525,6 +525,13 @@ describe("module access by role", () => {
     for (const r of ["staff", "hr_manager", "client", "investor"]) assert.equal(await allowed(getDoc(doc(users[r].db, "documents/d1"))), false, r);
     assert.equal(await allowed(setDoc(doc(sales.db, "documents/company-profile"), { ...d, kind: "profile" })), true);
     assert.equal(await allowed(deleteDoc(doc(sales.db, "documents/company-profile"))), false);
+    // Only admins delete documents, quick estimates and invoices.
+    assert.equal(await allowed(deleteDoc(doc(sales.db, "documents/d1"))), false);
+    assert.equal(await allowed(deleteDoc(doc(users.admin.db, "documents/company-profile"))), false);
+    await admin.doc("estimates/eDel").set({ title: "Rough", userId: sales.uid });
+    assert.equal(await allowed(deleteDoc(doc(sales.db, "estimates/eDel"))), false);
+    assert.equal(await allowed(deleteDoc(doc(users.admin.db, "estimates/eDel"))), true);
+    assert.equal(await allowed(deleteDoc(doc(sales.db, "invoices/i1"))), false);
     // Shared copies: anyone with the token reads it, even signed out; nobody lists them; only sales/admin write.
     const token = "abcdefghijklmnopqrstuvwxyz12";
     assert.equal(await allowed(setDoc(doc(sales.db, "shared", token), { doc: d, sharedAt: 1 })), true);

@@ -113,14 +113,14 @@ const GUIDE: Section[] = [
         steps: ["On a lead's page, press Add under Follow-ups to plan a call or meeting.", "After the call, edit it, set it to Done and write the summary of discussion."],
       },
       {
-        title: "Making an estimate",
+        title: "Making a quick estimate",
         module: "estimates",
-        href: "/crm/estimates",
+        href: "/crm/documents",
         steps: [
-          "Estimates → New estimate (or New estimate on a lead's page). Add items from your products, or type your own.",
+          "A quick estimate is the rough cost you share early in the conversation; the proposal / SOW is the formal one. On a lead's page, under Documents, click Quick estimate (or Sales → Documents → Client documents → New quick estimate). Add items from your products, or type your own.",
           "Each line is one-time, yearly or monthly. Totals are shown separately for each kind.",
           "A discount box appears for each kind of charge you've added: one-time total, annual recurring and monthly recurring.",
-          "Open the estimate to print it, download it, or share it on WhatsApp or email.",
+          "Open the quick estimate to print it, download it, or share it on WhatsApp or email.",
         ],
       },
       {
@@ -132,7 +132,7 @@ const GUIDE: Section[] = [
           "First contact: on a lead's page press Send company profile. Case studies for the same services are ticked; you get one message with all the links to send on WhatsApp or email.",
           "On a lead's, client's or project's page, use New: NDA, Questionnaire, Proposal / SOW or Agreement. Each starts from the template in Sales → Documents → Templates; edit it freely.",
           "Each document is one record: it shows on the lead, the client and the project it belongs to. When a lead becomes a client, its documents move along.",
-          "Scope of work & quotation: with Hourly breakdown, enter hours per task (with group headings) at your rate; add a separate service such as data upload with its own rate and milestones. Or choose Fixed price to use a total or the lead's estimate. Totals, milestone amounts and the AMC are worked out for you.",
+          "Scope of work & quotation: with Hourly breakdown, enter hours per task (with group headings) at your rate; add a separate service such as data upload with its own rate and milestones. Or choose Fixed price to use a total or the lead's quick estimate. Totals, milestone amounts and the AMC are worked out for you.",
           "Payment methods under Payment terms show your bank and UPI details from Settings, with a QR code clients can scan.",
           "Changes after sending? Press New revision: it makes Rev. 2 and marks the old one replaced. When the client signs, press Mark accepted and attach the signed scan or photo; it stays with the document and only your team can open it.",
           "Share makes a link anyone can open and save as PDF, without signing in. Stop sharing turns the link off.",
@@ -142,7 +142,7 @@ const GUIDE: Section[] = [
         title: "Products and the sales gallery",
         module: "products",
         steps: [
-          "Products & services is your price list; estimates fill prices from it.",
+          "Products & services is your price list; quick estimates fill prices from it.",
           "Gallery holds photos, brochures and demo videos. Make a file public to share its link with clients.",
         ],
       },
@@ -175,8 +175,8 @@ const GUIDE: Section[] = [
         module: "invoices",
         href: "/finance/invoices",
         steps: [
-          "Invoices → New invoice. To save typing, pick a saved estimate in Fill from estimate: its one-time items, their discount, notes and client are filled in, and you can change anything before saving.",
-          "Yearly or monthly lines on the estimate (AMC, hosting) aren't billed on this invoice. Tick the box to add them to Recurring billing and pick the date the first one is due.",
+          "Invoices → New invoice. To save typing, pick a saved quick estimate in Fill from quick estimate: its one-time items, their discount, notes and client are filled in, and you can change anything before saving.",
+          "Yearly or monthly lines on the quick estimate (AMC, hosting) aren't billed on this invoice. Tick the box to add them to Recurring billing and pick the date the first one is due.",
           "Leave the invoice number blank to get the next number automatically.",
           "Open the invoice to print it or send it to the client.",
         ],
@@ -186,7 +186,7 @@ const GUIDE: Section[] = [
         module: "recurring",
         href: "/finance/recurring",
         steps: [
-          "Finance → Recurring billing lists charges billed every year or month, with the next billing date. Add one by hand, or tick the box when invoicing an estimate that has yearly or monthly lines.",
+          "Finance → Recurring billing lists charges billed every year or month, with the next billing date. Add one by hand, or tick the box when invoicing a quick estimate that has yearly or monthly lines.",
           "Two weeks before a charge is due, it shows on your dashboard. Click Raise invoice: a new invoice opens filled in for the period (e.g. 1 Dec 2027 – 30 Nov 2028). Check it and save.",
           "Saving that invoice moves the next billing date one year (or month) on. Nothing is billed automatically.",
           "Pause a charge to stop reminders for a while, or End it when the client stops the service.",
@@ -261,9 +261,9 @@ const GUIDE: Section[] = [
         module: "settings",
         href: "/settings",
         steps: [
-          "Business: company details and logo, printed on estimates, invoices, receipts, offer letters and payslips.",
+          "Business: company details and logo, printed on quick estimates, invoices, receipts, offer letters and payslips.",
           "Lists: the options in dropdowns (services, lead sources, expense categories…).",
-          "Defaults: office hours, GST, estimate terms, sales commission slabs and payroll deductions.",
+          "Defaults: office hours, GST, quick estimate terms, sales commission slabs and payroll deductions.",
           "App: theme for now; language and subscription options will go here later.",
         ],
       },

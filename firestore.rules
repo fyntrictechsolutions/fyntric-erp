@@ -302,7 +302,8 @@ service cloud.firestore {
       allow read: if hasRole(['admin', 'sales', 'project_manager', 'investor', 'viewer']);
       allow create: if hasRole(['admin', 'sales']) && createsOwn();
       allow update: if hasRole(['admin', 'sales']) && keepsOwner();
-      allow delete: if hasRole(['admin', 'sales']);
+      // Only admins delete documents (quick estimates, sales documents, invoices).
+      allow delete: if role() == 'admin';
     }
 
     match /clients/{id} {
@@ -327,7 +328,7 @@ service cloud.firestore {
       allow read: if hasRole(['admin', 'sales', 'project_manager']);
       allow create: if hasRole(['admin', 'sales']) && createsOwn();
       allow update: if hasRole(['admin', 'sales']) && keepsOwner();
-      allow delete: if hasRole(['admin', 'sales']) && !(id in ['company-profile']);
+      allow delete: if role() == 'admin' && !(id in ['company-profile']);
     }
 
     // Read-only copies of documents shared by link with leads and clients. Anyone holding the link

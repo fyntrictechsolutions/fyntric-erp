@@ -1,7 +1,9 @@
 "use client";
 
 import { Mail, MessageCircle, Pencil, Printer } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AdminDeleteButton } from "@/components/common/AdminDeleteButton";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { useProfile } from "@/components/auth/AuthProvider";
 import { BackLink, Loading, NotFound, WithRecordId } from "@/components/common/DetailShell";
@@ -19,7 +21,7 @@ import { moduleAccess } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { discountsOf, groupedTotals } from "@/lib/lineItems";
-import { updateRecord } from "@/lib/records";
+import { deleteRecord, updateRecord } from "@/lib/records";
 import { phoneForWhatsApp } from "@/lib/share";
 import type { BaseRecord } from "@/types";
 
@@ -35,7 +37,7 @@ function summaryText(est: BaseRecord, lead: BaseRecord | null, businessName: str
   const lines = [
     `Hello ${lead?.name ?? est.leadIdLabel ?? ""},`,
     "",
-    `Here is our estimate ${est.estimateNumber ?? ""}${est.title ? ` for ${est.title}` : ""}:`,
+    `Here is our quick estimate ${est.estimateNumber ?? ""}${est.title ? ` for ${est.title}` : ""}:`,
     ...groups.flatMap((g) => [
       ...(several ? ["", `${g.label}:`] : []),
       ...g.items.map(({ item: i }) => `• ${i.name}${i.qty > 1 ? ` × ${i.qty}` : ""}: ${formatCurrency(i.amount)}`),
@@ -58,9 +60,10 @@ function EstimateDetail({ id }: { id: string }) {
   const { data: lead } = useRecord("leads", canRead(profile.role, "leads") ? leadId : null);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const router = useRouter();
 
   if (loading) return <Loading />;
-  if (!est) return <NotFound what="estimate" />;
+  if (!est) return <NotFound what="quick estimate" />;
 
   const access = moduleAccess(estimatesModule, profile);
   const canEdit = access.canEdit(est);
@@ -84,16 +87,16 @@ function EstimateDetail({ id }: { id: string }) {
 
   const wa = phoneForWhatsApp(lead?.phone);
   const waHref = `https://wa.me/${wa}?text=${encodeURIComponent(text)}`;
-  const mailHref = `mailto:${(lead?.email as string) ?? ""}?subject=${encodeURIComponent(`Estimate ${est.estimateNumber ?? ""} from ${b.name}`)}&body=${encodeURIComponent(text)}`;
+  const mailHref = `mailto:${(lead?.email as string) ?? ""}?subject=${encodeURIComponent(`Quick estimate ${est.estimateNumber ?? ""} from ${b.name}`)}&body=${encodeURIComponent(text)}`;
 
   return (
     <div className="animate-fade-up">
       <div className="print:hidden">
-        <BackLink href="/crm/estimates" label="All estimates" />
+        <BackLink href={leadId && canRead(profile.role, "leads") ? `/crm/leads/view?id=${leadId}` : "/crm/documents"} label={leadId && canRead(profile.role, "leads") ? String(est.leadIdLabel ?? "Lead") : "Documents"} />
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">{String(est.estimateNumber ?? "Estimate")}</h1>
+              <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">{String(est.estimateNumber ?? "Quick estimate")}</h1>
               {status && <Badge tone={status.tone}>{status.label}</Badge>}
             </div>
             <p className="mt-1 text-sm text-muted">
@@ -128,11 +131,19 @@ function EstimateDetail({ id }: { id: string }) {
                 <Pencil className="size-4" /> Edit
               </Button>
             )}
+            <AdminDeleteButton
+              what={`quick estimate ${String(est.estimateNumber ?? "")}`}
+              onError={setMessage}
+              onDelete={async () => {
+                await deleteRecord("estimates", est.id);
+                router.push(leadId && canRead(profile.role, "leads") ? `/crm/leads/view?id=${leadId}` : "/crm/documents");
+              }}
+            />
           </div>
         </div>
         {message && <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{message}</p>}
         <p className="mb-4 text-xs text-subtle">
-          WhatsApp and Email open with a summary filled in. To send the full estimate, use Print / PDF, save it as a PDF and attach it.
+          WhatsApp and Email open with a summary filled in. To send the full quick estimate, use Print / PDF, save it as a PDF and attach it.
         </p>
       </div>
 
@@ -161,7 +172,7 @@ function EstimateSheet({ est, lead }: { est: BaseRecord; lead: BaseRecord | null
           {b.gstin && <p className="mt-1 text-sm text-slate-600">GSTIN: {b.gstin}</p>}
         </div>
         <div className="sm:text-right">
-          <p className="text-2xl font-semibold tracking-tight text-slate-900">Estimate</p>
+          <p className="text-2xl font-semibold tracking-tight text-slate-900">Quick estimate</p>
           <dl className="mt-2 space-y-0.5 text-sm">
             <div><dt className="inline text-slate-500">No. </dt><dd className="inline font-medium text-slate-900">{String(est.estimateNumber ?? "—")}</dd></div>
             <div><dt className="inline text-slate-500">Date </dt><dd className="inline">{formatDate(est.issueDate)}</dd></div>
