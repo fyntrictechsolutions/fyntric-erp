@@ -1,6 +1,6 @@
 "use client";
 
-import { FileSignature, FolderKanban, MessageCircle, Pencil, Phone, ReceiptText, Target, Trash2 } from "lucide-react";
+import { FolderKanban, MessageCircle, Pencil, Phone, Target, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -15,14 +15,12 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { clientsModule } from "@/config/modules/crm";
-import { invoicesModule } from "@/config/modules/finance";
 import { projectsModule } from "@/config/modules/projects";
-import { ESTIMATE_STATUS } from "@/config/modules/sales";
 import type { ModuleDefinition } from "@/config/modules/types";
 import { canRead, type Role } from "@/config/roles";
 import { useRecord, useRecordsWhere } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
-import { asList, formatCurrency, formatDate } from "@/lib/format";
+import { asList, formatDate } from "@/lib/format";
 import { deleteRecord } from "@/lib/records";
 
 export function ClientDetailPage() {
@@ -48,8 +46,6 @@ function ClientDetail({ id }: { id: string }) {
   const fromLeadId = (client?.fromLeadId as string | undefined) ?? null;
   const { data: lead } = useRecord("leads", canRead(role, "leads") ? fromLeadId : null);
   const projects = useRecordsWhere("projects", "clientId", canRead(role, "projects") ? id : null);
-  const estimates = useRecordsWhere("estimates", "leadId", canRead(role, "estimates") ? fromLeadId : null);
-  const invoices = useRecordsWhere("invoices", "clientId", canRead(role, "invoices") ? id : null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -118,7 +114,7 @@ function ClientDetail({ id }: { id: string }) {
           ) : (
             String(client.contactPerson ?? "")
           )}
-          . Its documents and estimates are shown here too.
+          . Its documents and estimates are listed under Documents.
         </p>
       )}
 
@@ -136,36 +132,6 @@ function ClientDetail({ id }: { id: string }) {
               </Row>
             );
           })}
-        </ListCard>
-      )}
-
-      {canRead(role, "estimates") && fromLeadId && (
-        <ListCard title="Estimates" hint="Quotations sent while it was a lead." icon={FileSignature} loading={estimates.loading} empty="No estimates">
-          {estimates.data.map((e) => {
-            const st = ESTIMATE_STATUS.find((o) => o.value === e.status);
-            return (
-              <Row key={e.id} href={`/crm/estimates/view?id=${e.id}`} title={`${String(e.estimateNumber ?? "Estimate")}${e.title ? ` · ${e.title}` : ""}`} sub={formatDate(e.issueDate)}>
-                <span className="text-sm text-foreground tabular-nums">{formatCurrency(e.total)}</span>
-                {st && <Badge tone={st.tone}>{st.label}</Badge>}
-              </Row>
-            );
-          })}
-        </ListCard>
-      )}
-
-      {canRead(role, "invoices") && (
-        <ListCard title="Invoices" hint="Billed to this client." icon={ReceiptText} loading={invoices.loading} empty="No invoices yet">
-          {[...invoices.data]
-            .sort((a, b) => String(b.issueDate ?? "").localeCompare(String(a.issueDate ?? "")))
-            .map((inv) => {
-              const st = optionOf(invoicesModule, inv.status);
-              return (
-                <Row key={inv.id} href={`/finance/invoices/view?id=${inv.id}`} title={String(inv.invoiceNumber ?? "Invoice")} sub={[formatDate(inv.issueDate), inv.projectIdLabel].filter(Boolean).map(String).join(" · ")}>
-                  <span className="text-sm text-foreground tabular-nums">{formatCurrency(inv.total)}</span>
-                  {st && <Badge tone={st.tone}>{st.label}</Badge>}
-                </Row>
-              );
-            })}
         </ListCard>
       )}
 

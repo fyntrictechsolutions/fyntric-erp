@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CalendarClock, FileSignature, Handshake, Mail, MapPin, MessageCircle, Pencil, Phone, Plus, Trash2 } from "lucide-react";
+import { Building2, CalendarClock, Handshake, Mail, MapPin, MessageCircle, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -18,12 +18,12 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { leadsModule } from "@/config/modules/crm";
-import { ESTIMATE_STATUS, estimatesModule, FOLLOWUP_STATUS, followupsModule } from "@/config/modules/sales";
+import { FOLLOWUP_STATUS, followupsModule } from "@/config/modules/sales";
 import { canRead } from "@/config/roles";
 import { useRecord, useRecordsWhere } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { deleteRecord } from "@/lib/records";
-import { asList, formatCurrency, formatDate } from "@/lib/format";
+import { asList, formatDate } from "@/lib/format";
 import type { BaseRecord } from "@/types";
 
 export function LeadDetailPage() {
@@ -35,7 +35,6 @@ export function LeadDetailPage() {
 type Editing =
   | { kind: "lead" }
   | { kind: "followup"; record: BaseRecord | null }
-  | { kind: "estimate" }
   | null;
 
 /** Sort: the first call always on top, then by date and time. */
@@ -69,7 +68,6 @@ function LeadDetail({ id }: { id: string }) {
 
   const leadAccess = moduleAccess(leadsModule, profile);
   const fuAccess = moduleAccess(followupsModule, profile);
-  const estAccess = moduleAccess(estimatesModule, profile);
   const stageField = leadsModule.fields.find((f) => f.name === "stage")!;
   const stage = stageField.options!.find((o) => o.value === lead.stage);
   const wa = whatsappLink(lead.phone);
@@ -185,45 +183,6 @@ function LeadDetail({ id }: { id: string }) {
         )}
       </Card>
 
-      {canRead(profile.role, "estimates") && (
-        <Card className="mt-6 overflow-hidden">
-          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
-            <div>
-              <h2 className="font-display text-base font-semibold text-foreground">Estimates</h2>
-              <p className="text-sm text-muted">Quotations sent to this lead.</p>
-            </div>
-            {estAccess.canCreate && (
-              <Button size="sm" variant="secondary" onClick={() => setEditing({ kind: "estimate" })}>
-                <Plus className="size-4" /> New estimate
-              </Button>
-            )}
-          </div>
-          {estimates.data.length === 0 ? (
-            <EmptyState icon={FileSignature} title={estimates.loading ? "Loading…" : "No estimates yet"} />
-          ) : (
-            <ul className="divide-y divide-line">
-              {estimates.data.map((e) => {
-                const st = ESTIMATE_STATUS.find((o) => o.value === e.status);
-                return (
-                  <li key={e.id}>
-                    <Link href={`/crm/estimates/view?id=${e.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-tint">
-                      <div className="min-w-0">
-                        <p className="font-medium text-foreground">{String(e.estimateNumber ?? "Estimate")}{e.title ? ` · ${e.title}` : ""}</p>
-                        <p className="text-xs text-muted">{formatDate(e.issueDate)}</p>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <span className="text-sm tabular-nums text-foreground">{formatCurrency(e.total)}</span>
-                        {st && <Badge tone={st.tone}>{st.label}</Badge>}
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
-      )}
-
       <div className="mt-6">
         <DealDocuments
           intro
@@ -253,9 +212,6 @@ function LeadDetail({ id }: { id: string }) {
           title={editing.record ? (editing.record.isFirstCall ? "Edit first call" : "Edit follow-up") : `New follow-up with ${lead.name}`}
           onClose={close}
         />
-      )}
-      {editing?.kind === "estimate" && (
-        <RecordEditor module={estimatesModule} record={null} preset={{ leadId: lead.id, leadIdLabel: lead.name }} onClose={close} />
       )}
     </div>
   );

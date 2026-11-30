@@ -27,7 +27,7 @@ export const followupsModule: ModuleDefinition = {
     { name: "date", label: "Date", type: "date", required: true, defaultValue: () => todayISO() },
     { name: "time", label: "Time", type: "time", required: true },
     { name: "mode", label: "Mode", type: "select", required: true, list: "followupModes" },
-    { name: "goal", label: "Goal", type: "text", required: true, placeholder: "e.g. Walk through the estimate" },
+    { name: "goal", label: "Goal", type: "text", required: true, placeholder: "e.g. Walk through the quick estimate" },
     { name: "status", label: "Status", type: "select", defaultValue: "scheduled", options: FOLLOWUP_STATUS },
     { name: "points", label: "Points to discuss", type: "textarea", wide: true, showWhen: (v) => !v.isFirstCall },
     { name: "summary", label: "Summary of discussion", type: "textarea", wide: true, help: "Fill this in after the call." },
@@ -39,7 +39,7 @@ export const productsModule: ModuleDefinition = {
   key: "products",
   title: "Products & services",
   singular: "Product or service",
-  description: "Your price list. Items here can be picked when you build an estimate.",
+  description: "Your price list. Items here can be picked when you build a quick estimate.",
   icon: Package,
   href: "/crm/products",
   statusField: "status",
@@ -82,8 +82,8 @@ export const ESTIMATE_STATUS: SelectOption[] = [
 
 export const estimatesModule: ModuleDefinition = {
   key: "estimates",
-  title: "Estimates",
-  singular: "Estimate",
+  title: "Quick estimates",
+  singular: "Quick estimate",
   description: "Quotations sent to leads, with their approval status.",
   icon: FileSignature,
   href: "/crm/estimates",
@@ -94,7 +94,7 @@ export const estimatesModule: ModuleDefinition = {
   fields: [
     { name: "leadId", label: "Lead", type: "reference", required: true, reference: { module: "leads", labelField: "name" } },
     { name: "title", label: "Title", type: "text", placeholder: "e.g. Website redesign" },
-    { name: "estimateNumber", label: "Estimate no.", type: "text", shortenMiddle: true, help: "Leave blank to generate one." },
+    { name: "estimateNumber", label: "Quick estimate no.", type: "text", shortenMiddle: true, help: "Leave blank to generate one." },
     { name: "issueDate", label: "Date", type: "date", required: true, defaultValue: () => todayISO() },
     { name: "validUntil", label: "Valid until", type: "date", defaultValue: ({ settings }) => addDays(todayISO(), settings.app.estimateValidityDays) },
     { name: "status", label: "Status", type: "select", required: true, defaultValue: "draft", options: ESTIMATE_STATUS },

@@ -25,16 +25,16 @@ const perLabel = (f: Frequency) => (f === "monthly" ? "a month" : "a year");
  */
 const fromEstimate: FieldDefinition = {
   name: "estimateId",
-  label: "Fill from estimate (optional)",
+  label: "Fill from quick estimate (optional)",
   type: "reference",
   wide: true,
   showWhen: (v) => !v.recurringId,
   reference: {
     module: "estimates",
     labelField: "estimateNumber",
-    format: (e) => [e.estimateNumber || "Estimate", e.leadIdLabel, e.title].filter(Boolean).map(String).join(" · "),
+    format: (e) => [e.estimateNumber || "Quick estimate", e.leadIdLabel, e.title].filter(Boolean).map(String).join(" · "),
   },
-  help: "Pick a saved estimate to fill in the invoice, then change anything you need. Or leave it blank and fill in every field yourself.",
+  help: "Pick a saved quick estimate to fill in the invoice, then change anything you need. Or leave it blank and fill in every field yourself.",
   fill: async (estimate) => {
     const groups = groupedTotals(estimate.items as LineItem[] | undefined, discountsOf(estimate));
     const once = groups.find((g) => g.key === "once");
@@ -48,7 +48,7 @@ const fromEstimate: FieldDefinition = {
       pendingRecurring: pending,
       scheduleRecurring: pending.length > 0,
     };
-    const number = String(estimate.estimateNumber || "the estimate");
+    const number = String(estimate.estimateNumber || "the quick estimate");
     const left = pending.flatMap((g) => g.items.map((it) => `${it.name} (${formatCurrency(it.amount)} + GST ${perLabel(g.frequency)})`));
     const parts = [
       once ? `Filled in the one-time charges from ${number}.` : `${number} has no one-time charges, so add this invoice's items yourself.`,

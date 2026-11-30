@@ -58,7 +58,8 @@ function ProjectDetail({ id }: { id: string }) {
   // Hours logged: only people who see everyone's timesheets.
   const seesHours = role === "admin" || role === "project_manager";
   const hours = useRecordsWhere("timesheets", "projectId", seesHours ? id : null);
-  const seesDocs = canRead(role, "documents");
+  // Documents tab: sales documents, quick estimates (from the client's lead) and the project's invoices.
+  const seesDocs = canRead(role, "documents") || canRead(role, "estimates") || canRead(role, "invoices");
   const { data: client } = useRecord("clients", seesDocs && canRead(role, "clients") ? ((project?.clientId as string | undefined) ?? null) : null);
 
   // Progress follows the task planner: tasks done ÷ all tasks. Saved on the project so lists and the dashboard show it too.

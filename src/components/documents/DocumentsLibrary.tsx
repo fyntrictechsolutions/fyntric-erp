@@ -1,26 +1,32 @@
 "use client";
 
 import { collection } from "firebase/firestore";
-import { BookOpen, ChevronRight, FileText, Plus, Share2 } from "lucide-react";
+import { BookOpen, Calculator, FileText, Plus, ReceiptText, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
 import { Tabs } from "@/components/common/DetailShell";
 import { NoAccess } from "@/components/resource/ModulePage";
-import { friendlyError } from "@/components/resource/RecordEditor";
+import { friendlyError, RecordEditor } from "@/components/resource/RecordEditor";
 import { useSettings } from "@/components/settings/SettingsProvider";
-import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { invoicesModule } from "@/config/modules/finance";
+import { estimatesModule } from "@/config/modules/sales";
 import { canRead } from "@/config/roles";
 import { useLiveQuery } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import { db } from "@/lib/firebase";
 import { formatDate } from "@/lib/format";
-import { createCaseStudy, DEAL_KINDS, ensureProfile, ensureTemplate, KINDS, PROFILE_ID, statusLabel, statusTone, templateId, type DocKind, type SalesDoc } from "@/lib/salesDocs";
+import { createCaseStudy, DEAL_KINDS, ensureProfile, ensureTemplate, KINDS, PROFILE_ID, templateId, type DocKind, type SalesDoc } from "@/lib/salesDocs";
+import type { BaseRecord } from "@/types";
+import { docEntry, EntryRow, estimateEntry, invoiceEntry, type Entry } from "./DealDocuments";
+
+/** Filters on the client documents tab: the sales document kinds plus quick estimates and invoices. */
+type Filter = DocKind | "estimate" | "invoice";
 
 type Tab = "profile" | "cases" | "deals" | "templates";
 
@@ -32,12 +38,29 @@ export function DocumentsLibrary() {
   const allowed = canRead(profile.role, "documents");
   const { data, loading } = useLiveQuery<SalesDoc>(() => (allowed ? collection(db(), "documents") : null), `documents:all:${allowed}`);
   const [tab, setTab] = useState<Tab>("profile");
-  const [kind, setKind] = useState<DocKind | "">("");
+  const [kind, setKind] = useState<Filter | "">("");
+  const [making, setMaking] = useState<"estimate" | "invoice" | null>(null);
+  const seesEstimates = canRead(profile.role, "estimates");
+  const seesInvoices = canRead(profile.role, "invoices");
+  const estimates = useLiveQuery<BaseRecord>(() => (seesEstimates ? collection(db(), "estimates") : null), `estimates:all:${seesEstimates}`);
+  const invoices = useLiveQuery<BaseRecord>(() => (seesInvoices ? collection(db(), "invoices") : null), `invoices:all:${seesInvoices}`);
+  const canEstimate = moduleAccess(estimatesModule, profile).canCreate;
+  const canInvoice = moduleAccess(invoicesModule, profile).canCreate;
   const [error, setError] = useState<string | null>(null);
   const canEdit = moduleAccess("documents", profile).isManager;
 
   const cases = useMemo(() => data.filter((d) => d.kind === "case_study").sort((a, b) => a.title.localeCompare(b.title)), [data]);
-  const deals = useMemo(() => data.filter((d) => !d.template && DEAL_KINDS.includes(d.kind)).sort((a, b) => Number(b.createdAt) - Number(a.createdAt)), [data]);
+  // Quick estimates and invoices are client documents too; each line remembers its filter.
+  const deals = useMemo(() => {
+    const list: (Entry & { filter: Filter })[] = [
+      ...data.filter((d) => !d.template && DEAL_KINDS.includes(d.kind)).map((d) => ({ ...docEntry(d), filter: d.kind as Filter })),
+      ...estimates.data.map((e) => ({ ...estimateEntry(e), filter: "estimate" as const })),
+      ...invoices.data.map((i) => ({ ...invoiceEntry(i), filter: "invoice" as const })),
+    ];
+    return list.sort((a, b) => b.at - a.at);
+  }, [data, estimates.data, invoices.data]);
+  const filters: Filter[] = [...(seesEstimates ? ["estimate" as const] : []), ...DEAL_KINDS, ...(seesInvoices ? ["invoice" as const] : [])];
+  const filterLabel = (f: Filter) => (f === "estimate" ? estimatesModule.singular : f === "invoice" ? "Invoice" : KINDS[f].short);
   const companyProfile = data.find((d) => d.id === PROFILE_ID);
 
   if (!allowed) return <NoAccess />;
@@ -54,7 +77,7 @@ export function DocumentsLibrary() {
 
   return (
     <div className="animate-fade-up">
-      <PageHeader title="Documents" description="Company profile, case studies, and the NDAs, questionnaires, proposals and agreements made for leads and clients." />
+      <PageHeader title="Documents" description="Company profile, case studies, and every document made for leads and clients: quick estimates, NDAs, questionnaires, proposals, agreements and invoices." />
       <Tabs<Tab>
         tabs={[
           { value: "profile", label: "Company profile" },
@@ -124,38 +147,45 @@ export function DocumentsLibrary() {
 
       {tab === "deals" && (
         <Card className="overflow-hidden">
-          <div className="flex gap-1.5 overflow-x-auto border-b border-line p-3">
-            {(["", ...DEAL_KINDS] as const).map((k) => (
-              <button
-                key={k || "all"}
-                type="button"
-                onClick={() => setKind(k)}
-                className={cn("shrink-0 rounded-full border px-3 py-1 text-xs font-medium", kind === k ? "border-brand-500 bg-accent-soft text-accent" : "border-line text-muted hover:text-foreground")}
-              >
-                {k ? KINDS[k].short : "All"}
-              </button>
-            ))}
+          <div className="flex flex-col gap-2 border-b border-line p-3 sm:flex-row sm:items-center">
+            <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+              {(["", ...filters] as const).map((k) => (
+                <button
+                  key={k || "all"}
+                  type="button"
+                  onClick={() => setKind(k)}
+                  className={cn("shrink-0 rounded-full border px-3 py-1 text-xs font-medium", kind === k ? "border-brand-500 bg-accent-soft text-accent" : "border-line text-muted hover:text-foreground")}
+                >
+                  {k ? filterLabel(k) : "All"}
+                </button>
+              ))}
+            </div>
+            <div className="flex shrink-0 gap-2">
+              {canEstimate && (
+                <Button size="sm" variant="secondary" onClick={() => setMaking("estimate")}>
+                  <Calculator className="size-4" /> New {estimatesModule.singular.toLowerCase()}
+                </Button>
+              )}
+              {canInvoice && (
+                <Button size="sm" variant="secondary" onClick={() => setMaking("invoice")}>
+                  <ReceiptText className="size-4" /> New invoice
+                </Button>
+              )}
+            </div>
           </div>
-          {deals.filter((d) => !kind || d.kind === kind).length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-muted">{loading ? "Loading…" : "None yet. Make them from a lead's or project's page."}</p>
+          {deals.filter((d) => !kind || d.filter === kind).length === 0 ? (
+            <p className="px-5 py-8 text-center text-sm text-muted">{loading ? "Loading…" : "None yet. Make them from a lead's, client's or project's page."}</p>
           ) : (
             <ul className="divide-y divide-line">
               {deals
-                .filter((d) => !kind || d.kind === kind)
+                .filter((d) => !kind || d.filter === kind)
                 .map((d) => (
-                  <li key={d.id}>
-                    <Link href={`/crm/documents/view?id=${d.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-tint">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium text-foreground">{d.title}</p>
-                        <p className="text-xs text-muted">{[KINDS[d.kind].short, d.number, d.party?.name, formatDate(d.date ?? d.createdAt)].filter(Boolean).join(" · ")}</p>
-                      </div>
-                      <Badge tone={statusTone(d.status)}>{statusLabel(d)}</Badge>
-                      <ChevronRight className="size-4 shrink-0 text-subtle" />
-                    </Link>
-                  </li>
+                  <EntryRow key={d.id} d={d} />
                 ))}
             </ul>
           )}
+          {making === "estimate" && <RecordEditor module={estimatesModule} record={null} onClose={() => setMaking(null)} />}
+          {making === "invoice" && <RecordEditor module={invoicesModule} record={null} onClose={() => setMaking(null)} />}
         </Card>
       )}
 

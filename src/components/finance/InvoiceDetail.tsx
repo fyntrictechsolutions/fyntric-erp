@@ -2,8 +2,10 @@
 
 import { HandCoins, Mail, MessageCircle, Pencil, Printer } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
+import { AdminDeleteButton } from "@/components/common/AdminDeleteButton";
 import { BackLink, Loading, NotFound, WithRecordId } from "@/components/common/DetailShell";
 import { NoAccess } from "@/components/resource/ModulePage";
 import { RecordEditor } from "@/components/resource/RecordEditor";
@@ -17,6 +19,7 @@ import { useRecord, useRecordsWhere } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { amountInWords } from "@/lib/amountInWords";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { deleteRecord } from "@/lib/records";
 import { joinLines, mailHref, whatsAppHref } from "@/lib/share";
 import type { BaseRecord } from "@/types";
 import { AmountRows, gstState, PaymentDetails, Sheet, SheetHeader, SheetLabel, Signatory } from "./DocSheet";
@@ -41,6 +44,8 @@ function InvoiceDetail({ id }: { id: string }) {
   const payments = useRecordsWhere("payments", "invoiceId", seesPayments ? id : null);
   const [editing, setEditing] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const router = useRouter();
 
   if (loading) return <Loading />;
   if (!inv) return <NotFound what="invoice" />;
@@ -101,8 +106,18 @@ function InvoiceDetail({ id }: { id: string }) {
                 <HandCoins className="size-4" /> Record payment
               </Button>
             )}
+            <AdminDeleteButton
+              what={`invoice ${String(inv.invoiceNumber ?? "")}`}
+              blocked={paid > 0 || payments.data.length ? "Payments are recorded against this invoice. Delete them first (Finance → Payments), or mark the invoice cancelled instead." : null}
+              onError={setMessage}
+              onDelete={async () => {
+                await deleteRecord("invoices", inv.id);
+                router.push(inv.clientId ? `/crm/clients/view?id=${String(inv.clientId)}` : "/finance/invoices");
+              }}
+            />
           </div>
         </div>
+        {message && <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{message}</p>}
         <p className="mb-4 text-xs text-subtle">WhatsApp and Email open with a summary filled in. To send the full invoice, use Print / PDF, save it as a PDF and attach it.</p>
       </div>
 

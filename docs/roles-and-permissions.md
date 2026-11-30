@@ -25,7 +25,7 @@ Legend: **Full** = view, add, edit, delete all records · **View** = read-only, 
 | Salary structure | Full | – | Full | – | – | – | – | – |
 | Resignations | Full | – | Full | – | – | – | – | – |
 | Leads and follow-ups | Full | View | – | Full | – | – | – | View |
-| Estimates | Full | View | – | Full | – | – | View | View |
+| Quick estimates | Full | View | – | Edit (no delete) | – | – | View | View |
 | Clients | Full | View | – | Full | – | – | View | View |
 | Products & services | Full | View | View | Full | – | – | View | View |
 | Sales gallery | Full | View | View | Full | – | – | View | View |
@@ -56,6 +56,7 @@ Legend: **Full** = view, add, edit, delete all records · **View** = read-only, 
 - Disabling a user (Users & roles > Account active) cuts off their access immediately.
 - Project budgets are hidden from Clients and Other Staff in the app.
 - Other Staff see a project (and its task board, assets and checklist) only when they're in its **Team**. They can save its progress, which follows the task board.
+- Only **admins delete** documents of any kind: quick estimates, NDAs, questionnaires, proposals, agreements and invoices (an invoice with payments can't be deleted).
 - Other Staff have no Sales section: no prices, products or gallery.
 - Project managers can list admin and project manager accounts, to pick a project's manager.
 
