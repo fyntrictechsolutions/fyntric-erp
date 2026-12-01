@@ -575,3 +575,25 @@ describe("module access by role", () => {
     assert.equal(await allowed(getDocs(collection(users.viewer.db, "projects"))), false);
   });
 });
+
+describe("website products", () => {
+  test("anyone (even signed out) reads; only admins write", async () => {
+    const p = { slug: "salesmate", name: "SalesMate", enabled: true, order: 1 };
+    assert.equal(await allowed(setDoc(doc(users.admin.db, "websiteProducts/salesmate"), p)), true);
+    assert.equal(await allowed(updateDoc(doc(users.admin.db, "websiteProducts/salesmate"), { enabled: false })), true);
+    for (const r of ["sales", "project_manager", "staff", "client", "investor", "pending"]) {
+      assert.equal(await allowed(updateDoc(doc(users[r].db, "websiteProducts/salesmate"), { enabled: true })), false, r);
+      assert.equal(await allowed(getDoc(doc(users[r].db, "websiteProducts/salesmate"))), true, r);
+    }
+    // The slug field must match the document id, and enabled must be true/false.
+    assert.equal(await allowed(setDoc(doc(users.admin.db, "websiteProducts/other"), p)), false);
+    assert.equal(await allowed(setDoc(doc(users.admin.db, "websiteProducts/salesmate"), { ...p, enabled: "yes" })), false);
+    // Signed out: the public website lists and reads them.
+    const app = initializeApp({ apiKey: "demo", projectId: PROJECT }, `anon-${Math.random()}`);
+    apps.push(app);
+    const anon = getFirestore(app);
+    connectFirestoreEmulator(anon, "127.0.0.1", 8080);
+    assert.equal(await allowed(getDocs(collection(anon, "websiteProducts"))), true);
+    assert.equal(await allowed(setDoc(doc(anon, "websiteProducts/salesmate"), p)), false);
+  });
+});

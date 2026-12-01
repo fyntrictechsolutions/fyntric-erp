@@ -1,4 +1,4 @@
-import { BarChart3, Banknote, PiggyBank, FileStack, History, Images, LayoutDashboard, LifeBuoy, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BarChart3, Banknote, PiggyBank, FileStack, Globe, History, Images, LayoutDashboard, LifeBuoy, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
 import { MODULES } from "@/config/modules";
 import { canRead, INTERNAL_ROLES, type ModuleKey, type Role } from "@/config/roles";
 
@@ -44,6 +44,7 @@ export const NAVIGATION: NavSection[] = [
     title: "Admin",
     items: [
       { label: "Users & roles", href: "/admin/users", icon: ShieldCheck, module: "users" },
+      { label: "Website products", href: "/website/products", icon: Globe, module: "websiteProducts" },
       { label: "Activity log", href: "/admin/logs", icon: History, module: "logs" },
       { label: "Settings", href: "/settings", icon: Settings, module: "settings" },
     ],
