@@ -66,3 +66,10 @@ Legend: **Full** = view, add, edit, delete all records · **View** = read-only, 
 2. Make the same change in the matching `match /<collection>/{id}` block of `firestore.rules`.
 3. For gallery files, change `storage.rules` too.
 4. Run `npm run test:rules`, then deploy the rules with `npx firebase deploy --only firestore:rules,storage` (or paste them in the Firebase console).
+
+## Investments and withdrawals
+
+`investments` and `withdrawals` (Finance → Investments) are open to **admins and investors only**. Admins record, edit and delete; investors read.
+Each record names the investor by investor ID only (`investorNo`, e.g. FTI-001, stored on `users/{uid}` and given on their first investment).
+An investor sees other investors as "Investor FTI-00x" and their reference and notes as "Private". A withdrawal's `kind` is `profit` (capital unchanged) or `capital` (capital in business goes down).
+

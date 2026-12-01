@@ -1,4 +1,4 @@
-import { BarChart3, Banknote, FileStack, History, Images, LayoutDashboard, LifeBuoy, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BarChart3, Banknote, PiggyBank, FileStack, History, Images, LayoutDashboard, LifeBuoy, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
 import { MODULES } from "@/config/modules";
 import { canRead, INTERNAL_ROLES, type ModuleKey, type Role } from "@/config/roles";
 
@@ -38,7 +38,7 @@ export const NAVIGATION: NavSection[] = [
   { title: "Sales", items: [moduleItem("leads"), { label: "Documents", href: "/crm/documents", icon: FileStack, module: "documents" }, moduleItem("clients"), moduleItem("products"), { label: "Gallery", href: "/crm/gallery", icon: Images, module: "salesGallery" }] },
   { title: "Delivery", items: [moduleItem("projects"), moduleItem("timesheets")] },
   { title: "Purchases", items: [moduleItem("purchases"), moduleItem("suppliers")] },
-  { title: "Finance", items: [moduleItem("invoices"), moduleItem("recurring"), moduleItem("payments"), moduleItem("expenses")] },
+  { title: "Finance", items: [moduleItem("invoices"), moduleItem("recurring"), moduleItem("payments"), moduleItem("expenses"), { label: "Investments", href: "/finance/investments", icon: PiggyBank, module: "investments" }] },
   { title: "Insights", items: [{ label: "Reports", href: "/reports", icon: BarChart3, module: "reports" }] },
   {
     title: "Admin",

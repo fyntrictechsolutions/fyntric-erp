@@ -198,6 +198,19 @@ const GUIDE: Section[] = [
         steps: ["Payments → New payment, pick the invoice and amount. The invoice becomes Part paid or Paid by itself.", "Open a payment to print or share the receipt."],
       },
       {
+        title: "Investments and profit withdrawals",
+        module: "investments",
+        href: "/finance/investments",
+        steps: [
+          "Finance → Investments is open to admins and investors only. Admins record; investors see the totals and the lists.",
+          "Record investment: pick the investor (any team member with the Investor or Admin role), the date, amount and how it was paid. Someone investing for the first time gets the next investor ID (FTI-001, FTI-002…).",
+          "Record withdrawal: choose Profit (a share of profit paid out; their capital stays the same) or Capital (part of their investment returned; their capital goes down).",
+          "By investor shows each investor's invested amount, capital returned, capital still in the business, their share of it, and profit withdrawn. Click a row to see that investor's entries.",
+          "Investors see their own figures at the top. Other investors appear only as their investor ID, and their references and notes stay private.",
+          "Click an entry to edit it, or delete it from there. Export CSV downloads the list you're looking at.",
+        ],
+      },
+      {
         title: "Purchases and expenses",
         module: "purchases",
         steps: ["Purchases: record bills from suppliers.", "Expenses: approve staff claims and mark them reimbursed. Salaries from Payroll appear here automatically as one Salaries entry a month."],

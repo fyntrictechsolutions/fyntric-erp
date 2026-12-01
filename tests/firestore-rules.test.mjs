@@ -489,6 +489,27 @@ describe("module access by role", () => {
     assert.equal(await allowed(setDoc(doc(users.staff.db, "recurring", "r2"), mine(users.staff))), false);
     assert.equal(await allowed(deleteDoc(doc(users.admin.db, "recurring", "r1"))), true);
   });
+  test("investments and withdrawals: admin records; investors read; everyone else nothing", async () => {
+    const entry = (u, extra = {}) => ({ investorNo: "FTI-001", date: "2026-12-01", amount: 500000, mode: "Bank transfer", userId: u.uid, createdBy: u.uid, ...extra });
+    const a = users.admin, inv = users.investor;
+    assert.equal(await allowed(setDoc(doc(a.db, "investments", "in1"), entry(a))), true);
+    assert.equal(await allowed(setDoc(doc(a.db, "investments", "in2"), entry(a, { amount: 0 }))), false);
+    assert.equal(await allowed(setDoc(doc(a.db, "withdrawals", "w1"), entry(a, { amount: 20000, kind: "profit" }))), true);
+    assert.equal(await allowed(setDoc(doc(a.db, "withdrawals", "w2"), entry(a, { amount: 20000, kind: "bonus" }))), false);
+    assert.equal(await allowed(updateDoc(doc(a.db, "withdrawals", "w1"), { kind: "capital" })), true);
+    assert.equal(await allowed(getDocs(collection(inv.db, "investments"))), true);
+    assert.equal(await allowed(getDocs(collection(inv.db, "withdrawals"))), true);
+    assert.equal(await allowed(setDoc(doc(inv.db, "investments", "in3"), entry(inv))), false);
+    assert.equal(await allowed(setDoc(doc(inv.db, "withdrawals", "w3"), entry(inv, { kind: "profit" }))), false);
+    assert.equal(await allowed(updateDoc(doc(inv.db, "investments", "in1"), { amount: 1 })), false);
+    assert.equal(await allowed(deleteDoc(doc(inv.db, "withdrawals", "w1"))), false);
+    for (const role of ["project_manager", "hr_manager", "sales", "staff", "client", "viewer"]) {
+      assert.equal(await allowed(getDocs(collection(users[role].db, "investments"))), false, role);
+      assert.equal(await allowed(getDocs(collection(users[role].db, "withdrawals"))), false, role);
+    }
+    assert.equal(await allowed(deleteDoc(doc(a.db, "withdrawals", "w1"))), true);
+    assert.equal(await allowed(deleteDoc(doc(a.db, "investments", "in1"))), true);
+  });
   test("project task board, assets and checklist: PM runs them, assignees move their own tasks, clients see nothing", async () => {
     const pm = users.project_manager, staff = users.staff;
     await admin.doc(`users/${staff.uid}`).update({ employeeId: "empS" });

@@ -447,6 +447,29 @@ service cloud.firestore {
         || (role() == 'hr_manager' && resource.data.source == 'payroll');
     }
 
+    // Investments and withdrawals (profit or capital): only admins and investors see them, only admins record them.
+    // Records name the investor by investor ID only, so investors see each other as "Investor FTI-00x".
+    function investorEntry() {
+      return request.resource.data.amount is number && request.resource.data.amount > 0
+        && request.resource.data.investorNo is string && request.resource.data.date is string;
+    }
+
+    match /investments/{id} {
+      allow read: if hasRole(['admin', 'investor']);
+      allow create: if role() == 'admin' && createsOwn() && investorEntry();
+      allow update: if role() == 'admin' && keepsOwner() && investorEntry();
+      allow delete: if role() == 'admin';
+    }
+
+    match /withdrawals/{id} {
+      allow read: if hasRole(['admin', 'investor']);
+      allow create: if role() == 'admin' && createsOwn() && investorEntry()
+        && request.resource.data.kind in ['profit', 'capital'];
+      allow update: if role() == 'admin' && keepsOwner() && investorEntry()
+        && request.resource.data.kind in ['profit', 'capital'];
+      allow delete: if role() == 'admin';
+    }
+
     function isPayrollExpense(id) {
       return request.resource.data.source == 'payroll'
         && request.resource.data.category == 'Salaries'
