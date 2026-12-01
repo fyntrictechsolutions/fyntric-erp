@@ -34,6 +34,8 @@ const PEOPLE = [
 
 // Team members and the employee record each one is linked to.
 const EMPLOYEE_OF = { project_manager: "emp0", hr_manager: "emp1", sales: "emp2", staff: "emp3" };
+// The admin and the investor have both put money in.
+const INVESTOR_NO = { admin: "FTI-001", investor: "FTI-002" };
 const uid = {};
 for (const [role, name, email] of PEOPLE) {
   let user;
@@ -47,6 +49,7 @@ for (const [role, name, email] of PEOPLE) {
     email, displayName: name, role, active: true, createdAt: now, updatedAt: now,
     ...(role === "client" ? { clientId: "acme", clientIdLabel: "Acme Retail Pvt Ltd" } : {}),
     ...(EMPLOYEE_OF[role] ? { employeeId: EMPLOYEE_OF[role], employeeIdLabel: name } : {}),
+    ...(INVESTOR_NO[role] ? { investorNo: INVESTOR_NO[role] } : {}),
   });
 }
 
@@ -274,6 +277,25 @@ async function put(path, data, contentType) {
   await bucket.file(path).save(data, { contentType, metadata: { metadata: { firebaseStorageDownloadTokens: token } } });
   return `http://127.0.0.1:9199/v0/b/${BUCKET}/o/${encodeURIComponent(path)}?alt=media&token=${token}`;
 }
+// Investments and withdrawals (profit or capital), recorded by the admin.
+const investments = [
+  ["FTI-001", -540, 1000000, "Bank transfer", "HDFC current a/c", "UTR410022", "Founding capital"],
+  ["FTI-002", -300, 500000, "Bank transfer", "HDFC current a/c", "UTR520781", "Seed round"],
+  ["FTI-002", -90, 250000, "Cheque", "HDFC current a/c", "CHQ 004512", ""],
+  ["FTI-001", -60, 150000, "UPI", "HDFC current a/c", "UPI 3311", "For new laptops"],
+];
+for (const [i, [investorNo, day, amount, mode, account, reference, notes]] of investments.entries()) {
+  await db.doc(`investments/inv${i}`).set(stamp("admin", { employeeId: null, investorNo, date: iso(day), amount, mode, account, person: "", reference, notes }));
+}
+const withdrawals = [
+  ["FTI-001", -45, 60000, "profit", "Q2 profit share"],
+  ["FTI-002", -45, 40000, "profit", "Q2 profit share"],
+  ["FTI-002", -10, 100000, "capital", "Part of seed money returned"],
+];
+for (const [i, [investorNo, day, amount, kind, notes]] of withdrawals.entries()) {
+  await db.doc(`withdrawals/wd${i}`).set(stamp("admin", { employeeId: null, investorNo, date: iso(day), amount, kind, mode: "Bank transfer", account: "HDFC current a/c", person: "", reference: `UTR77${i}10`, notes }));
+}
+
 const galleryFiles = [
   ["Homepage design", "prd0", "image", "public", ["design", "homepage"], ["#1677ff", "#8b6cff"], { width: 960, height: 640 }],
   ["Product page mockup", "prd1", "image", "public", ["mockup"], ["#0b4bb3", "#04051a"], { width: 960, height: 640 }],

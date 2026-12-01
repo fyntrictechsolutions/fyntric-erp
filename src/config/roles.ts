@@ -41,7 +41,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   sales: "Works leads, follow-ups, quick estimates, clients and invoices, and records payments received.",
   staff: "Checks in, applies for leave, logs timesheets, claims expenses, and works on the projects whose team they're in.",
   client: "Sees only their own company's projects and invoices.",
-  investor: "Read-only view of the business: projects, finance, purchases and reports.",
+  investor: "Read-only view of the business: projects, finance, purchases and reports, plus investments and profit withdrawals.",
   viewer: "Read-only view of sales, projects, team and reports.",
 };
 
@@ -75,6 +75,8 @@ export type ModuleKey =
   | "payments"
   | "recurring"
   | "expenses"
+  | "investments"
+  | "withdrawals"
   | "reports"
   | "settings"
   | "users"
@@ -188,6 +190,9 @@ export const PERMISSIONS: Record<ModuleKey, Record<Role, ModulePermission>> = {
   // Whoever raises invoices keeps the schedule (and moves it on when they bill a period).
   recurring: row({ sales: { read: "all", create: true, update: "all", delete: "none" }, investor: READ_ALL, viewer: READ_ALL }),
   expenses: row({ ...staffWide(OWN), investor: READ_ALL, viewer: READ_ALL }),
+  // Capital put in by investors and what they take out (profit or capital). Admin records; investors see.
+  investments: row({ investor: READ_ALL }),
+  withdrawals: row({ investor: READ_ALL }),
 
   // Insights and administration (pages, not collections)
   reports: row({ investor: READ_ALL, viewer: READ_ALL }),
@@ -222,6 +227,8 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   payments: "Payments",
   recurring: "Recurring billing",
   expenses: "Expenses",
+  investments: "Investments",
+  withdrawals: "Investor withdrawals",
   reports: "Reports",
   settings: "Settings",
   users: "Users & roles",

@@ -13,6 +13,8 @@ export interface UserProfile {
   /** For staff: their employees/{id} record. */
   employeeId?: string;
   employeeIdLabel?: string;
+  /** For investors (and admins who invest): their investor ID, e.g. "FTI-001", given on their first investment. */
+  investorNo?: string;
   active: boolean;
   createdAt?: number;
   updatedAt?: number;
