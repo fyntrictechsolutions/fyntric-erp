@@ -302,6 +302,9 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
   const [pricing, setPricing] = useState<"hourly" | "fixed">(d.pricing ?? "fixed");
   const [costBlocks, setCostBlocks] = useState<CostBlock[]>(d.costBlocks?.length ? d.costBlocks : DEFAULT_COST_BLOCKS);
   const [showPayMethods, setShowPayMethods] = useState(d.showPaymentMethods !== false);
+  const [discountType, setDiscountType] = useState<"amount" | "percent">(d.discountType ?? "amount");
+  const [discountValue, setDiscountValue] = useState(d.discountValue ? String(d.discountValue) : "");
+  const [discountNote, setDiscountNote] = useState(d.discountNote ?? "");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -334,6 +337,9 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
           amcPercent: amcPercent === "" ? null : Number(amcPercent),
           pricing,
           showPaymentMethods: showPayMethods,
+          discountType,
+          discountValue: Number(discountValue) > 0 ? Number(discountValue) : null,
+          discountNote: discountNote.trim(),
           costBlocks: costBlocks.map((b) => ({
             ...b,
             title: b.title.trim(),
@@ -548,6 +554,18 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
                 </div>
               </>
             )}
+            <div className="sm:col-span-2">
+              <p className={labelClasses}>Discount on the final amount</p>
+              <div className="grid gap-2 sm:grid-cols-[auto_10rem_1fr]">
+                <select className={cn(inputClasses, "sm:w-auto")} value={discountType} onChange={(e) => setDiscountType(e.target.value as "amount" | "percent")} aria-label="Discount type">
+                  <option value="amount">Amount (₹)</option>
+                  <option value="percent">Percent (%)</option>
+                </select>
+                <input type="number" min={0} max={discountType === "percent" ? 100 : undefined} className={inputClasses} value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder="0" aria-label="Discount" />
+                <input className={inputClasses} value={discountNote} onChange={(e) => setDiscountNote(e.target.value)} placeholder="Reason (optional), e.g. Launch offer" aria-label="Discount reason" />
+              </div>
+              <p className="mt-1 text-xs text-subtle">Shown under the price as Project cost, Less: discount and the total. Milestone amounts follow the discounted total; the AMC stays on the full development cost.</p>
+            </div>
             <label className="flex items-center gap-2 text-sm text-body sm:col-span-2">
               <input type="checkbox" className="size-4 accent-brand-600" checked={showPayMethods} onChange={(e) => setShowPayMethods(e.target.checked)} />
               Show payment methods (bank and UPI details from Settings, with a UPI QR code) under Payment terms

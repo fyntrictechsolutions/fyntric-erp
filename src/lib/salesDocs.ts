@@ -129,6 +129,10 @@ export interface DocFields {
   pricing?: "hourly" | "fixed";
   /** Proposals, hourly pricing: one block for development, and more for separate services (e.g. data upload). */
   costBlocks?: CostBlock[];
+  /** Proposals: a discount on the final amount, as a sum (₹) or a % of the cost, with an optional reason. */
+  discountType?: "amount" | "percent" | null;
+  discountValue?: number | null;
+  discountNote?: string;
   /** Proposals: show the bank and UPI details (from Settings) under Payment terms. */
   showPaymentMethods?: boolean;
   /** Signed copies the client sent back (scans or photos), kept with the document. Never shared. */
@@ -242,13 +246,36 @@ export const blockTotal = (b: CostBlock) => b.rows.reduce((t, r) => t + (r.headi
 export const isHourly = (d: Pick<DocFields, "pricing" | "costBlocks">) => d.pricing === "hourly" && Boolean(d.costBlocks?.length);
 
 /** The base for the AMC: development blocks when priced by the hour, otherwise the total. */
-export function amcBase(d: Pick<DocFields, "pricing" | "costBlocks" | "totalPrice" | "items" | "discountOnce">): number | null {
+export function amcBase(d: PriceFields): number | null {
   if (isHourly(d)) return d.costBlocks!.filter((b) => b.amc).reduce((t, b) => t + blockTotal(b), 0);
-  return proposalTotal(d);
+  return proposalCost(d);
 }
 
-/** The proposal's total: the hours × rates, or the typed-in price, or else the estimate's one-time total. */
-export function proposalTotal(d: Pick<DocFields, "pricing" | "costBlocks" | "totalPrice" | "items" | "discountOnce">): number | null {
+type PriceFields = Pick<DocFields, "pricing" | "costBlocks" | "totalPrice" | "items" | "discountOnce" | "discountType" | "discountValue">;
+
+/** The discount on the final amount, in rupees (0 when there's none). */
+export function proposalDiscount(d: PriceFields): number {
+  const cost = proposalCost(d);
+  const v = Number(d.discountValue) || 0;
+  if (cost === null || v <= 0) return 0;
+  const off = d.discountType === "percent" ? Math.round((cost * Math.min(v, 100)) / 100) : Math.round(v);
+  return Math.min(off, cost);
+}
+
+/** The total the client pays: the cost less any discount. */
+export function proposalTotal(d: PriceFields): number | null {
+  const cost = proposalCost(d);
+  return cost === null ? null : cost - proposalDiscount(d);
+}
+
+/** Share of the cost left after the discount (1 without one), to scale milestone amounts. */
+export function discountFactor(d: PriceFields): number {
+  const cost = proposalCost(d);
+  return cost ? (cost - proposalDiscount(d)) / cost : 1;
+}
+
+/** The proposal's cost before any discount: the hours × rates, or the typed-in price, or else the estimate's one-time total. */
+export function proposalCost(d: Pick<DocFields, "pricing" | "costBlocks" | "totalPrice" | "items" | "discountOnce">): number | null {
   if (isHourly(d)) return d.costBlocks!.reduce((t, b) => t + blockTotal(b), 0);
   if (d.totalPrice !== undefined && d.totalPrice !== null && !Number.isNaN(Number(d.totalPrice))) return Number(d.totalPrice);
   const once = groupedTotals(d.items ?? [], { once: d.discountOnce }).find((g) => g.key === "once");
