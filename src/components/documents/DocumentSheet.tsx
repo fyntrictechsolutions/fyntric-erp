@@ -9,7 +9,7 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { amountInWords } from "@/lib/amountInWords";
 import { groupedTotals } from "@/lib/lineItems";
 import { QrCode } from "@/components/ui/QrCode";
-import { amcBase, blockHours, blockTotal, DEFAULT_AMC, isHourly, KINDS, proposalTotal, rowRate, type CostBlock, type DocFields, type SharedCopy } from "@/lib/salesDocs";
+import { amcBase, blockHours, blockTotal, DEFAULT_AMC, discountFactor, isHourly, KINDS, proposalCost, proposalDiscount, proposalTotal, rowRate, type CostBlock, type DocFields, type SharedCopy } from "@/lib/salesDocs";
 
 type Business = SharedCopy["business"] | BusinessSettings;
 
@@ -292,6 +292,9 @@ function Price({ d, total }: { d: DocFields; total: number | null }) {
   const lines = !hourly && Boolean(d.items?.length) && d.showItems !== false;
   if (!hourly && !lines && total === null) return null;
   const blocks = hourly ? d.costBlocks! : [];
+  const off = proposalDiscount(d);
+  const cost = proposalCost(d);
+  const discountLabel = `Less: discount${d.discountType === "percent" ? ` (${Number(d.discountValue)}%)` : ""}${d.discountNote ? `, ${d.discountNote}` : ""}`;
   return (
     <div className="mt-4 space-y-5">
       {blocks.map((b, i) => (
@@ -316,6 +319,18 @@ function Price({ d, total }: { d: DocFields; total: number | null }) {
                   <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(blockTotal(b))}</td>
                 </tr>
               ))}
+              {off > 0 && (
+                <>
+                  <tr>
+                    <td className={cn(TD, "font-medium")}>Project cost</td>
+                    <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(cost)}</td>
+                  </tr>
+                  <tr>
+                    <td className={TD}>{discountLabel}</td>
+                    <td className={cn(TD, "text-right tabular-nums text-emerald-700")}>−{formatCurrency(off)}</td>
+                  </tr>
+                </>
+              )}
               <tr className={TOTAL_ROW}>
                 <td className={TD}>Total project cost</td>
                 <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(total)}</td>
@@ -325,9 +340,24 @@ function Price({ d, total }: { d: DocFields; total: number | null }) {
         </div>
       )}
       {lines && <PriceTable d={d} />}
+      {off > 0 && blocks.length <= 1 && (
+        <table className="print-keep w-full border-collapse text-left text-sm">
+          <tbody>
+            <tr>
+              <td className={cn(TD, "font-medium")}>Project cost</td>
+              <td className={cn(TD, "w-40 text-right tabular-nums")}>{formatCurrency(cost)}</td>
+            </tr>
+            <tr>
+              <td className={TD}>{discountLabel}</td>
+              <td className={cn(TD, "text-right tabular-nums text-emerald-700")}>−{formatCurrency(off)}</td>
+            </tr>
+          </tbody>
+        </table>
+      )}
       {total !== null && (
         <div className="print-keep rounded-xl border-2 border-[#1e3a8a] px-5 py-4 text-center">
           <p className="text-xs font-semibold tracking-widest text-slate-500 uppercase">Total project cost</p>
+          {off > 0 && <p className="mt-1 text-sm text-slate-500 tabular-nums line-through">{formatCurrency(cost)}</p>}
           <p className="mt-1 text-3xl font-semibold text-[#1e3a8a] tabular-nums">{formatCurrency(total)}</p>
           <p className="mt-0.5 text-sm text-slate-600">Indian {amountInWords(total)}</p>
         </div>
@@ -382,8 +412,10 @@ function HoursTable({ block: b, title }: { block: CostBlock; title: string }) {
 
 /** Payment milestones with each one's amount: per block when priced by the hour. */
 function Milestones({ d, total }: { d: DocFields; total: number | null }) {
+  // A discount on the final amount comes off every block's milestones in the same proportion.
+  const factor = discountFactor(d);
   const groups: { title: string; base: number | null; list: { label: string; percent: number }[] }[] = isHourly(d)
-    ? d.costBlocks!.map((b) => ({ title: b.title, base: blockTotal(b), list: b.milestones ?? [] }))
+    ? d.costBlocks!.map((b) => ({ title: b.title, base: blockTotal(b) * factor, list: b.milestones ?? [] }))
     : [{ title: "", base: total, list: d.milestones ?? [] }];
   const shown = groups.map((g) => ({ ...g, list: g.list.filter((m) => m.label || m.percent) })).filter((g) => g.list.length);
   if (!shown.length) return null;
@@ -489,7 +521,7 @@ function PriceTable({ d }: { d: DocFields }) {
   const groups = groupedTotals(d.items as LineItem[], { once: d.discountOnce, annually: d.discountAnnually, monthly: d.discountMonthly });
   return (
     <section className="print-keep">
-      <p className="text-sm font-semibold text-slate-900">Breakdown{d.estimateNumber ? ` (from estimate ${d.estimateNumber})` : ""}</p>
+      <p className="text-sm font-semibold text-slate-900">Breakdown{d.estimateNumber ? ` (from quick estimate ${d.estimateNumber})` : ""}</p>
       {groups.map((g) => (
         <div key={g.key} className="mt-3">
           {groups.length > 1 && <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">{g.label}</p>}

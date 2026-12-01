@@ -36,7 +36,8 @@ import {
  *   "costBlocks": [{ "title", "summary", "rate", "amc", "rows": [{ "task", "hours", "rate"? } | { "heading" }],
  *                    "milestones": [{ "label", "percent" }] }],             // hourly pricing
  *   "totalPrice": 0, "milestones": [{ "label", "percent" }],               // fixed pricing
- *   "amcPercent": 15, "showPaymentMethods": true
+ *   "amcPercent": 15, "showPaymentMethods": true,
+ *   "discount": { "type": "amount" | "percent", "value": 0, "note": "" }       // optional
  * }
  *
  * Section bodies: blank line = new paragraph, "- " bullets, "1. " numbered, "## " sub-heading, "| a | b |" table
@@ -65,6 +66,8 @@ export interface ProposalJson {
   milestones?: Milestone[];
   amcPercent?: number;
   showPaymentMethods?: boolean;
+  /** Optional discount on the final amount. */
+  discount?: { type: "amount" | "percent"; value: number; note?: string } | null;
 }
 
 /** A full example in the format, built from the standard proposal wording. */
@@ -85,6 +88,7 @@ export function exampleProposal(): ProposalJson {
     costBlocks: DEFAULT_COST_BLOCKS.map((b) => ({ ...b, rows: b.rows.map((r) => (r.heading ? { heading: r.task } : { task: r.task, hours: r.hours ?? 0 })) })),
     amcPercent: DEFAULT_AMC,
     showPaymentMethods: true,
+    discount: null,
   };
 }
 
@@ -101,6 +105,7 @@ Rules:
 - Keep "[price]" on its own line in the "Project investment" section: the ERP draws the price table there. Keep the {rate}, {amcPercent}, {amcAmount}, {amcBase} and {validDays} placeholders as they are: the ERP fills them from the pricing.
 - "pricing": "hourly". "costBlocks": the first block is the development work ("amc": true) with task-wise estimated hours at ₹650/hr; rows with only "heading" are group headings like "A. UI/UX design". Add another block only for a separate service (for example data upload at ₹250/hr, "amc": false). Each block's "milestones" percents add up to 100.
 - For a fixed price instead, set "pricing": "fixed", give "totalPrice" and "milestones" (adding up to 100), and leave out "costBlocks".
+- "discount": null unless I ask for one; then { "type": "amount" (₹) or "percent", "value": number, "note": reason }.
 - "client": fill in what I give you; leave a field "" if you don't know it.
 
 Example of the format:
@@ -207,6 +212,9 @@ export function parseProposalJson(text: string): { fields: Partial<DocFields>; c
     milestones: milestones(j.milestones, "Milestones", notes) ?? DEFAULT_MILESTONES,
     amcPercent: num(j.amcPercent) ?? DEFAULT_AMC,
     showPaymentMethods: j.showPaymentMethods === undefined ? true : Boolean(j.showPaymentMethods),
+    discountType: j.discount && typeof j.discount === "object" && j.discount.type === "percent" ? "percent" : "amount",
+    discountValue: j.discount && typeof j.discount === "object" && (num(j.discount.value) ?? 0) > 0 ? num(j.discount.value) : null,
+    discountNote: j.discount && typeof j.discount === "object" ? str(j.discount.note) : "",
   };
   const c = j.client && typeof j.client === "object" ? j.client : undefined;
   const client = c ? { name: str(c.name), contact: str(c.contact), address: str(c.address), email: str(c.email), phone: str(c.phone) } : undefined;

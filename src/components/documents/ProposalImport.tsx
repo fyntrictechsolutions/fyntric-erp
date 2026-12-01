@@ -29,7 +29,7 @@ export function ProposalImportDialog({ ctx, onClose }: { ctx: DealContext; onClo
 
   const { parsed, problem } = check(text);
   const f = parsed?.fields;
-  const total = f ? proposalTotal({ pricing: f.pricing, costBlocks: f.costBlocks, totalPrice: f.totalPrice, items: [], discountOnce: null }) : null;
+  const total = f ? proposalTotal({ pricing: f.pricing, costBlocks: f.costBlocks, totalPrice: f.totalPrice, items: [], discountOnce: null, discountType: f.discountType, discountValue: f.discountValue }) : null;
 
   const copyPrompt = async () => {
     try {
