@@ -476,6 +476,18 @@ service cloud.firestore {
         && id == 'payroll-' + request.resource.data.month;
     }
 
+    // Software products on the public website (fyntrictech.co.in/products/). The website is a static
+    // site that reads these from the browser, so anyone can read them; only admins change them.
+    match /websiteProducts/{slug} {
+      allow read: if true;
+      allow create, update: if role() == 'admin'
+        && slug.matches('^[a-z0-9-]{2,40}$')
+        && request.resource.data.slug == slug
+        && request.resource.data.enabled is bool
+        && request.resource.data.name is string;
+      allow delete: if role() == 'admin';
+    }
+
     // Anything not listed above is closed.
     match /{document=**} {
       allow read, write: if false;

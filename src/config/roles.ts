@@ -77,6 +77,7 @@ export type ModuleKey =
   | "expenses"
   | "investments"
   | "withdrawals"
+  | "websiteProducts"
   | "reports"
   | "settings"
   | "users"
@@ -194,6 +195,9 @@ export const PERMISSIONS: Record<ModuleKey, Record<Role, ModulePermission>> = {
   investments: row({ investor: READ_ALL }),
   withdrawals: row({ investor: READ_ALL }),
 
+  // Software products shown on the public website. Admins edit; the website reads them publicly.
+  websiteProducts: row({}),
+
   // Insights and administration (pages, not collections)
   reports: row({ investor: READ_ALL, viewer: READ_ALL }),
   settings: row({}),
@@ -229,6 +233,7 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   expenses: "Expenses",
   investments: "Investments",
   withdrawals: "Investor withdrawals",
+  websiteProducts: "Website products",
   reports: "Reports",
   settings: "Settings",
   users: "Users & roles",
