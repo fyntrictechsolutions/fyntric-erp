@@ -534,11 +534,14 @@ describe("module access by role", () => {
     assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/tasks/t1"), { title: "Mine" })), false);
     assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/tasks/t2"), { status: "done" })), false);
     assert.equal(await allowed(deleteDoc(doc(staff.db, "projects/p1/tasks/t1"))), false);
-    // Checklist and assets: PM only writes; investors read; clients see none of it.
+    // Checklist and assets: PM runs them; investors read; clients see none of it.
     const item = (u) => ({ text: "Handover", done: false, order: 0, userId: u.uid, createdBy: u.uid, createdAt: 1 });
     assert.equal(await allowed(setDoc(doc(pm.db, "projects/p1/checklist/c1"), item(pm))), true);
     assert.equal(await allowed(updateDoc(doc(pm.db, "projects/p1/checklist/c1"), { done: true })), true);
-    assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/checklist/c1"), { done: false })), false);
+    // Team members tick items (but can't reword someone else's); sales can't touch it.
+    assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/checklist/c1"), { done: false })), true);
+    assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/checklist/c1"), { text: "x" })), false);
+    assert.equal(await allowed(updateDoc(doc(users.sales.db, "projects/p1/checklist/c1"), { done: true })), false);
     assert.equal(await allowed(setDoc(doc(pm.db, "projects/p1/assets/a1"), { kind: "note", title: "Logins", text: "x", userId: pm.uid })), true);
     assert.equal(await allowed(getDocs(collection(users.investor.db, "projects/p1/assets"))), true);
     assert.equal(await allowed(getDocs(collection(users.client.db, "projects/p1/tasks"))), false);
@@ -573,6 +576,24 @@ describe("module access by role", () => {
     assert.equal(await allowed(deleteObject(file(staff, "projects/p1/sf1/logo.png"))), false);
     assert.equal(await allowed(uploadBytes(file(users.sales, "projects/p1/x/logo.png"), png, { contentType: "image/png" })), false);
     assert.equal(await allowed(deleteObject(file(pm, "projects/p1/sf1/logo.png"))), true);
+  });
+  test("delivery checklist: Other Staff on the team add and tick items, reword their own, but can't delete or reorder", async () => {
+    const pm = users.project_manager, staff = users.staff;
+    await admin.doc(`users/${staff.uid}`).update({ employeeId: "empS" });
+    await admin.doc("projects/p1").update({ teamIds: ["empS"] });
+    await admin.doc("projects/p2").update({ teamIds: [] });
+    const item = (u, extra = {}) => ({ text: "Domain renewed", done: false, order: 3, doneBy: null, doneAt: null, userId: u.uid, createdBy: u.uid, createdAt: 1, ...extra });
+    assert.equal(await allowed(setDoc(doc(staff.db, "projects/p1/checklist/s1"), item(staff))), true);
+    assert.equal(await allowed(setDoc(doc(staff.db, "projects/p1/checklist/s2"), item(staff, { done: true }))), false);
+    assert.equal(await allowed(setDoc(doc(staff.db, "projects/p2/checklist/s3"), item(staff))), false);
+    assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/checklist/s1"), { text: "Domain renewed for 2 years", updatedAt: 2 })), true);
+    await admin.doc("projects/p1/checklist/pm1").set(item(pm, { text: "Admin login handed over" }));
+    assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/checklist/pm1"), { done: true, doneBy: "Staff", doneAt: 5, updatedAt: 5 })), true);
+    assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/checklist/pm1"), { text: "changed" })), false);
+    assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/checklist/pm1"), { order: 0 })), false);
+    assert.equal(await allowed(deleteDoc(doc(staff.db, "projects/p1/checklist/s1"))), false);
+    assert.equal(await allowed(setDoc(doc(users.sales.db, "projects/p1/checklist/x"), item(users.sales))), false);
+    assert.equal(await allowed(deleteDoc(doc(pm.db, "projects/p1/checklist/s1"))), true);
   });
   test("sales documents: sales and admin write, PM reads, others nothing; shared copies open by link only", async () => {
     const sales = users.sales;

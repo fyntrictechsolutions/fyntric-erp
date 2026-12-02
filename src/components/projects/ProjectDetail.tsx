@@ -39,7 +39,7 @@ export interface ProjectWork {
   projectId: string;
   /** Admins and project managers: add, edit, delete and reorder everything. */
   manages: boolean;
-  /** Other Staff on the project's team: add notes and files to Assets and edit their own notes (no delete). */
+  /** Other Staff on the project's team: add notes and files to Assets and checklist items, tick items, edit their own (no delete). */
   contributes?: boolean;
 }
 

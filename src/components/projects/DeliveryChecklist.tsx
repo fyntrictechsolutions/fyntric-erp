@@ -17,7 +17,7 @@ import { addChecklistItem, byOrder, deleteChecklistItem, reorderChecklist, setCh
 import type { ProjectWork } from "./ProjectDetail";
 
 /** What must be in place before handing over: tick items off, drag the handle to reorder. */
-export function DeliveryChecklist({ projectId, manages, items, loading }: ProjectWork & { items: ChecklistEntry[]; loading: boolean }) {
+export function DeliveryChecklist({ projectId, manages, contributes, items, loading }: ProjectWork & { items: ChecklistEntry[]; loading: boolean }) {
   const profile = useProfile();
   const live = useMemo(() => [...items].sort(byOrder), [items]);
   // Shown while a reorder is being saved, so the list doesn't jump back.
@@ -79,7 +79,7 @@ export function DeliveryChecklist({ projectId, manages, items, loading }: Projec
         {loading && !list.length ? (
           <p className="px-5 py-8 text-center text-sm text-muted">Loading…</p>
         ) : !list.length ? (
-          <p className="px-5 py-8 text-center text-sm text-muted">{manages ? "No items yet. Add the first one below." : "No items yet."}</p>
+          <p className="px-5 py-8 text-center text-sm text-muted">{contributes ? "No items yet. Add the first one below." : "No items yet."}</p>
         ) : (
           <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={onEnd}>
             <SortableContext items={list.map((i) => i.id)} strategy={verticalListSortingStrategy}>
@@ -89,6 +89,8 @@ export function DeliveryChecklist({ projectId, manages, items, loading }: Projec
                     key={i.id}
                     item={i}
                     manages={manages}
+                    canTick={Boolean(contributes)}
+                    canEdit={manages || (Boolean(contributes) && i.userId === profile.id)}
                     onToggle={(v) => run(() => setChecklistDone(projectId, i.id, v, profile))}
                     onSave={(v) => run(() => updateChecklistText(projectId, i.id, v))}
                     onDelete={() => window.confirm("Delete this item?") && run(() => deleteChecklistItem(projectId, i.id))}
@@ -99,7 +101,7 @@ export function DeliveryChecklist({ projectId, manages, items, loading }: Projec
           </DndContext>
         )}
 
-        {manages && (
+        {contributes && (
           <form onSubmit={add} className="flex gap-2 border-t border-line p-3">
             <input className={inputClasses} value={text} onChange={(e) => setText(e.target.value)} placeholder="Add an item, e.g. Admin login handed over" aria-label="New checklist item" />
             <Button type="submit" disabled={!text.trim()}>
@@ -125,12 +127,16 @@ function Count({ label, value, tone }: { label: string; value: number; tone?: st
 function Row({
   item,
   manages,
+  canTick,
+  canEdit,
   onToggle,
   onSave,
   onDelete,
 }: {
   item: ChecklistEntry;
   manages: boolean;
+  canTick: boolean;
+  canEdit: boolean;
   onToggle: (done: boolean) => Promise<unknown>;
   onSave: (text: string) => void;
   onDelete: () => void;
@@ -163,7 +169,7 @@ function Row({
       <input
         type="checkbox"
         checked={checked}
-        disabled={!manages}
+        disabled={!canTick}
         onChange={(e) => {
           const v = e.target.checked;
           setTicking(v);
@@ -195,14 +201,16 @@ function Row({
           {item.done && item.doneBy && <p className="text-xs text-subtle">Done by {item.doneBy}{item.doneAt ? ` · ${formatDate(Number(item.doneAt))}` : ""}</p>}
         </div>
       )}
-      {manages && !editing && (
+      {canEdit && !editing && (
         <div className="flex shrink-0 opacity-60 group-hover:opacity-100">
           <button type="button" onClick={() => setEditing(true)} className="rounded p-1 text-subtle hover:text-foreground" aria-label="Edit">
             <Pencil className="size-3.5" />
           </button>
-          <button type="button" onClick={onDelete} className="rounded p-1 text-subtle hover:text-red-600" aria-label="Delete">
-            <Trash2 className="size-3.5" />
-          </button>
+          {manages && (
+            <button type="button" onClick={onDelete} className="rounded p-1 text-subtle hover:text-red-600" aria-label="Delete">
+              <Trash2 className="size-3.5" />
+            </button>
+          )}
         </div>
       )}
     </li>
