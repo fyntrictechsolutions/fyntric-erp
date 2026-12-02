@@ -1,5 +1,6 @@
 import { CalendarCheck, CalendarOff, Check, Users, X } from "lucide-react";
-import { daysInclusive, hoursBetween, nowTime, todayISO } from "@/lib/format";
+import { breakMinutes, breaksOf, workedHours } from "@/lib/attendanceBreaks";
+import { daysInclusive, nowTime, todayISO } from "@/lib/format";
 import { APPROVAL_STATUS } from "./options";
 import type { ModuleDefinition } from "./types";
 
@@ -67,11 +68,12 @@ export const attendanceModule: ModuleDefinition = {
   managersEditOnly: true,
   statusField: "workMode",
   searchFields: ["userName", "date", "notes"],
-  columns: ["date", "checkIn", "checkOut", "hours", "workMode"],
+  columns: ["date", "checkIn", "checkOut", "breakMinutes", "hours", "workMode"],
   fields: [
     { name: "date", label: "Date", type: "date", required: true, defaultValue: todayISO, lockedAfterCreate: true },
     { name: "checkIn", label: "Check-in", type: "time", required: true, defaultValue: nowTime, lockedAfterCreate: true },
     { name: "checkOut", label: "Check-out", type: "time" },
+    { name: "breakMinutes", label: "Breaks (min)", type: "number", computed: true },
     { name: "hours", label: "Hours", type: "number", computed: true },
     {
       name: "workMode",
@@ -87,7 +89,11 @@ export const attendanceModule: ModuleDefinition = {
     },
     { name: "notes", label: "Notes", type: "textarea", wide: true },
   ],
-  beforeSave: (data) => ({ ...data, hours: hoursBetween(data.checkIn, data.checkOut) ?? null }),
+  // Hours are check-in to check-out less the breaks taken (Take a break / Resume work).
+  beforeSave: (data) => {
+    const breaks = breaksOf(data);
+    return { ...data, breakMinutes: breaks.length ? breakMinutes(breaks, data.checkOut as string | undefined) : null, hours: workedHours(data.checkIn, data.checkOut, breaks) ?? null };
+  },
 };
 
 export const leaveModule: ModuleDefinition = {

@@ -477,6 +477,16 @@ describe("module access by role", () => {
     assert.equal(await allowed(getDocs(collection(users.investor.db, "invoices"))), true);
     assert.equal(await allowed(getDocs(collection(users.staff.db, "invoices"))), false);
   });
+  test("attendance: staff take breaks and check out once, then the day is locked", async () => {
+    const s = users.staff;
+    await admin.doc("attendance/brk").set({ date: "2026-12-02", checkIn: "09:00", workMode: "office", userId: s.uid });
+    assert.equal(await allowed(updateDoc(doc(s.db, "attendance", "brk"), { breaks: [{ start: "13:00", end: null }] })), true);
+    assert.equal(await allowed(updateDoc(doc(s.db, "attendance", "brk"), { breaks: [{ start: "13:00", end: "13:30" }] })), true);
+    assert.equal(await allowed(updateDoc(doc(s.db, "attendance", "brk"), { breaks: "lunch" })), false);
+    assert.equal(await allowed(updateDoc(doc(s.db, "attendance", "brk"), { checkIn: "08:00" })), false);
+    assert.equal(await allowed(updateDoc(doc(s.db, "attendance", "brk"), { checkOut: "18:00", breakMinutes: 30, hours: 8.5 })), true);
+    assert.equal(await allowed(updateDoc(doc(s.db, "attendance", "brk"), { breaks: [] })), false);
+  });
   test("recurring billing: sales keeps the schedule; investor reads; staff and HR nothing", async () => {
     const mine = (u) => ({ title: "AMC", clientId: "c1", frequency: "annually", nextDue: "2027-12-01", status: "active", userId: u.uid, createdBy: u.uid });
     assert.equal(await allowed(setDoc(doc(users.sales.db, "recurring", "r1"), mine(users.sales))), true);

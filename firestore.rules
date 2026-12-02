@@ -154,9 +154,10 @@ service cloud.firestore {
       allow create: if internal() && createsOwn();
       allow update: if keepsOwner() && (
         hasRole(['admin', 'project_manager'])
-        // Staff can check out once; they can't move their check-in or edit the day afterwards.
+        // Staff take breaks and check out once; they can't move their check-in or edit the day afterwards.
         || (internal() && isOwner() && resource.data.get('checkOut', null) == null
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkOut', 'hours', 'notes', 'updatedAt']))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkOut', 'hours', 'breaks', 'breakMinutes', 'notes', 'updatedAt'])
+            && request.resource.data.get('breaks', []) is list)
       );
       allow delete: if role() == 'admin';
     }

@@ -8,6 +8,7 @@ import { useSettings } from "@/components/settings/SettingsProvider";
 import { Card } from "@/components/ui/Card";
 import { useLiveQuery, useModuleRecords } from "@/hooks/useCollection";
 import { db } from "@/lib/firebase";
+import { openBreak } from "@/lib/attendanceBreaks";
 import { formatDate, nowTime, todayISO } from "@/lib/format";
 import type { BaseRecord } from "@/types";
 
@@ -65,7 +66,7 @@ export function EmployeesToday() {
             .filter((e) => !empKeys(e).some((k) => checkedIn.has(k) || onLeaveKeys.has(k)))
             .map((e) => ({ key: e.id, name: String(e.fullName ?? "—"), detail: String(e.designation ?? "") }));
 
-    return { active: active.length, present: attendance.data.length, late, onLeave, requests, rejectedAbsent, notIn, holiday };
+    return { active: active.length, present: attendance.data.length, onBreak: attendance.data.filter((a) => !a.checkOut && openBreak(a)).length, late, onLeave, requests, rejectedAbsent, notIn, holiday };
   }, [employees.data, leave.data, attendance.data, today, open, settings.lists.holidays]);
 
   if (employees.loading) return null;
@@ -76,7 +77,7 @@ export function EmployeesToday() {
         <h2 className="font-display text-base font-semibold text-foreground">Today, {formatDate(today)}</h2>
         <p className="text-sm text-muted">
           {data.holiday ? "Holiday · " : ""}
-          {data.present} of {data.active} checked in · office opens {open}
+          {data.present} of {data.active} checked in{data.onBreak ? ` · ${data.onBreak} on a break` : ""} · office opens {open}
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

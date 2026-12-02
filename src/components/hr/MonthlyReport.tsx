@@ -14,6 +14,7 @@ import { canRead } from "@/config/roles";
 import { useRecord } from "@/hooks/useCollection";
 import { buildDayMap, daysInMonth, iso, type DayStatus } from "@/lib/attendanceCalendar";
 import { cn } from "@/lib/cn";
+import { formatMinutes } from "@/lib/attendanceBreaks";
 import { formatDate, todayISO } from "@/lib/format";
 import { usePersonRecords } from "@/hooks/usePersonRecords";
 
@@ -143,6 +144,7 @@ function Report({ id, month }: { id: string; month: string }) {
                 <th className="px-3 py-2 font-medium">Status</th>
                 <th className="px-3 py-2 font-medium">In</th>
                 <th className="px-3 py-2 font-medium">Out</th>
+                <th className="px-3 py-2 text-right font-medium">Breaks</th>
                 <th className="px-3 py-2 text-right font-medium">Hours</th>
                 <th className="px-3 py-2 font-medium">Note</th>
               </tr>
@@ -158,6 +160,7 @@ function Report({ id, month }: { id: string; month: string }) {
                     <td className={cn("px-3 py-1.5 font-medium", STATUS_CLASS[r.status])}>{STATUS_TEXT[r.status]}</td>
                     <td className={cn("px-3 py-1.5 tabular-nums", isLate && "text-amber-700")}>{String(r.attendance?.checkIn ?? "")}</td>
                     <td className="px-3 py-1.5 tabular-nums">{String(r.attendance?.checkOut ?? "")}</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{Number(r.attendance?.breakMinutes) ? formatMinutes(Number(r.attendance!.breakMinutes)) : ""}</td>
                     <td className="px-3 py-1.5 text-right tabular-nums">{r.attendance?.hours ? String(r.attendance.hours) : ""}</td>
                     <td className="px-3 py-1.5 text-slate-500">{r.holiday ?? (r.leave ? `${String(r.leave.leaveType ?? "")} leave` : isLate ? "Late" : "")}</td>
                   </tr>

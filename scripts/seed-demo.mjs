@@ -206,8 +206,11 @@ for (const [r, role] of ["staff", "project_manager", "sales", "hr_manager"].entr
     const short = (back + r) % 9 === 3;
     const checkOut = short ? "15:40" : `18:${String(10 + ((back * 7) % 40)).padStart(2, "0")}`;
     const [h, m] = checkOut.split(":").map(Number);
-    const hours = Math.round(((h * 60 + m - (9 * 60 + 5)) / 60) * 100) / 100;
-    await db.doc(`attendance/${role}-${date}`).set(stamp(role, { date, checkIn: "09:05", checkOut, hours, workMode: back % 5 === 0 ? "remote" : "office" }));
+    // Some days have a lunch break (Take a break / Resume work); hours leave it out.
+    const breaks = back % 3 === 0 ? [{ start: "13:00", end: "13:30" }] : [];
+    const breakMinutes = breaks.length ? 30 : null;
+    const hours = Math.round(((h * 60 + m - (9 * 60 + 5) - (breakMinutes ?? 0)) / 60) * 100) / 100;
+    await db.doc(`attendance/${role}-${date}`).set(stamp(role, { date, checkIn: "09:05", checkOut, hours, breaks, breakMinutes, workMode: back % 5 === 0 ? "remote" : "office" }));
   }
 }
 
