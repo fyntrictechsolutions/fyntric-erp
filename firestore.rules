@@ -366,12 +366,20 @@ service cloud.firestore {
         allow read: if list in ['tasks', 'assets', 'checklist'] && (seesAllProjects()
           || (role() == 'staff' && onTeam(get(/databases/$(database)/documents/projects/$(id)).data)));
         allow create: if list in ['tasks', 'assets', 'checklist'] && hasRole(['admin', 'project_manager']) && createsOwn();
+        // Other Staff on the project's team add notes and files to Assets (they can't delete them).
+        allow create: if list == 'assets' && role() == 'staff' && createsOwn()
+          && request.resource.data.kind in ['note', 'file']
+          && onTeam(get(/databases/$(database)/documents/projects/$(id)).data);
         allow update: if list in ['tasks', 'assets', 'checklist'] && (
           (hasRole(['admin', 'project_manager']) && keepsOwner())
           // Team members move the tasks assigned to them: status and place only.
           || (list == 'tasks' && internal() && me().get('employeeId', null) != null
               && resource.data.get('assigneeId', null) == me().get('employeeId', null)
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'order', 'updatedAt']))
+          // ...and edit the notes they wrote.
+          || (list == 'assets' && role() == 'staff' && isOwner() && resource.data.kind == 'note'
+              && onTeam(get(/databases/$(database)/documents/projects/$(id)).data)
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'text', 'updatedAt']))
         );
         allow delete: if list in ['tasks', 'assets', 'checklist'] && hasRole(['admin', 'project_manager']);
       }

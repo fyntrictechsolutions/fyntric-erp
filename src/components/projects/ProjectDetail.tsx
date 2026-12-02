@@ -39,6 +39,8 @@ export interface ProjectWork {
   projectId: string;
   /** Admins and project managers: add, edit, delete and reorder everything. */
   manages: boolean;
+  /** Other Staff on the project's team: add notes and files to Assets and edit their own notes (no delete). */
+  contributes?: boolean;
 }
 
 function useSub<T extends BaseRecord>(projectId: string, name: string, allowed: boolean) {
@@ -78,7 +80,7 @@ function ProjectDetail({ id }: { id: string }) {
   const access = moduleAccess(projectsModule, profile);
   const manages = access.isManager;
   const status = projectsModule.fields.find((f) => f.name === "status")!.options!.find((o) => o.value === project.status);
-  const work: ProjectWork = { projectId: id, manages };
+  const work: ProjectWork = { projectId: id, manages, contributes: manages || (role === "staff" && onTeam) };
 
   return (
     <div className="animate-fade-up">
