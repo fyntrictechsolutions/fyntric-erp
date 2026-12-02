@@ -66,7 +66,12 @@ const GUIDE: Section[] = [
         module: "attendance",
         roles: INTERNAL_ROLES,
         href: "/hr/attendance",
-        steps: ["Open My Attendance and press Check in when you start work, and Check out when you leave.", "A check-in after the office opening time shows as late. The calendar shows each day's hours."],
+        steps: [
+          "Open My Attendance and press Check in when you start work. You check in once a day.",
+          "Stepping away (lunch, an errand, a gap in flexible or part-time hours)? Press Take a break, and Resume work when you're back. Take as many breaks as you need.",
+          "Press Check out when you finish for the day. Checking out during a break ends the break.",
+          "Hours worked are check-in to check-out less your breaks. A check-in after the office opening time shows as late. The calendar shows each day's hours.",
+        ],
       },
       {
         title: "Applying for leave",

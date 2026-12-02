@@ -19,7 +19,8 @@ import { useRecord } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { buildDayMap, daysInMonth, type DayInfo, type DayStatus, eachDate, iso } from "@/lib/attendanceCalendar";
 import { cn } from "@/lib/cn";
-import { formatDate, hoursBetween, nowTime, todayISO } from "@/lib/format";
+import { breaksOf, describeBreaks, openBreak, workedHours } from "@/lib/attendanceBreaks";
+import { formatDate, nowTime, todayISO } from "@/lib/format";
 import { MonthlyReportButton } from "./MonthlyReport";
 import { usePersonRecords } from "@/hooks/usePersonRecords";
 import { SalaryTab } from "./SalaryTab";
@@ -149,8 +150,9 @@ function AttendanceTab({ employee }: { employee: BaseRecord }) {
     let hours = Number(a.hours) || 0;
     let hoursHint = `of ${workHours}h`;
     if (!a.checkOut) {
-      hours = hoursBetween(a.checkIn, nowTime()) ?? 0;
-      hoursHint = `so far, not checked out`;
+      const now = nowTime();
+      hours = workedHours(a.checkIn, now, breaksOf(a)) ?? 0;
+      hoursHint = openBreak(a) ? `so far, on a break since ${openBreak(a)!.start}` : `so far, not checked out`;
     }
     return { checkIn: String(a.checkIn ?? "—"), checkInHint: late ? `Late (office opens ${settings.app.officeOpenTime})` : "On time", hours: String(Math.round(hours * 10) / 10), hoursHint };
   })();
@@ -277,6 +279,8 @@ function describe(d: DayInfo, workHours: number) {
   if (d.attendance) {
     parts.push(`In ${d.attendance.checkIn ?? "—"}, out ${d.attendance.checkOut ?? "—"}`);
     if (d.attendance.hours) parts.push(`${d.attendance.hours}h of ${workHours}h`);
+    const br = breaksOf(d.attendance);
+    if (br.length) parts.push(`Breaks ${describeBreaks(br)}`);
   } else if (d.status === "short") parts.push("No check-in");
   return parts.join(" · ");
 }
