@@ -370,6 +370,10 @@ service cloud.firestore {
         allow create: if list == 'assets' && role() == 'staff' && createsOwn()
           && request.resource.data.kind in ['note', 'file']
           && onTeam(get(/databases/$(database)/documents/projects/$(id)).data);
+        // ...and add items to the delivery checklist (not done yet).
+        allow create: if list == 'checklist' && role() == 'staff' && createsOwn()
+          && request.resource.data.done == false
+          && onTeam(get(/databases/$(database)/documents/projects/$(id)).data);
         allow update: if list in ['tasks', 'assets', 'checklist'] && (
           (hasRole(['admin', 'project_manager']) && keepsOwner())
           // Team members move the tasks assigned to them: status and place only.
@@ -380,6 +384,11 @@ service cloud.firestore {
           || (list == 'assets' && role() == 'staff' && isOwner() && resource.data.kind == 'note'
               && onTeam(get(/databases/$(database)/documents/projects/$(id)).data)
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'text', 'updatedAt']))
+          // Team members tick checklist items off (or back on) and reword the items they added. No reorder or delete.
+          || (list == 'checklist' && role() == 'staff' && keepsOwner()
+              && onTeam(get(/databases/$(database)/documents/projects/$(id)).data)
+              && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneBy', 'doneAt', 'updatedAt'])
+                || (isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt']))))
         );
         allow delete: if list in ['tasks', 'assets', 'checklist'] && hasRole(['admin', 'project_manager']);
       }
