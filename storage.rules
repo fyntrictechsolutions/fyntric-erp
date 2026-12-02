@@ -28,11 +28,18 @@ service firebase.storage {
       allow delete: if hasRole(['admin', 'sales']);
     }
 
+    // Other Staff count as the project's team when their employee record is in its teamIds.
+    function onProjectTeam(projectId) {
+      return profile().get('employeeId', null) != null
+        && profile().employeeId in firestore.get(/databases/(default)/documents/projects/$(projectId)).data.get('teamIds', []);
+    }
+
     // Project files: projects/{projectId}/{assetId}/{file name}. The team can open them;
-    // admins and project managers add and delete them.
+    // admins and project managers add and delete them, and Other Staff on the team add new ones (no delete).
     match /projects/{projectId}/{assetId}/{name} {
       allow read: if hasRole(['admin', 'project_manager', 'hr_manager', 'sales', 'staff', 'investor', 'viewer']);
       allow create, update: if hasRole(['admin', 'project_manager']) && sizeOk();
+      allow create: if resource == null && hasRole(['staff']) && onProjectTeam(projectId) && sizeOk();
       allow delete: if hasRole(['admin', 'project_manager']);
     }
 

@@ -546,6 +546,34 @@ describe("module access by role", () => {
     assert.equal(await allowed(setDoc(doc(pm.db, "projects/p1/other/x"), item(pm))), false);
     assert.equal(await allowed(deleteDoc(doc(pm.db, "projects/p1/tasks/t2"))), true);
   });
+  test("project assets: Other Staff on the team add notes and files and edit their own notes, but can't delete", async () => {
+    const pm = users.project_manager, staff = users.staff;
+    await admin.doc(`users/${staff.uid}`).update({ employeeId: "empS" });
+    await admin.doc("projects/p1").update({ teamIds: ["empS"] });
+    await admin.doc("projects/p2").update({ teamIds: [] });
+    const note = (u, extra = {}) => ({ kind: "note", title: "Staging login", text: "x", userId: u.uid, createdBy: u.uid, createdAt: 1, ...extra });
+    assert.equal(await allowed(setDoc(doc(staff.db, "projects/p1/assets/sn1"), note(staff))), true);
+    assert.equal(await allowed(setDoc(doc(staff.db, "projects/p1/assets/sf1"), note(staff, { kind: "file", title: "logo.png", path: "projects/p1/sf1/logo.png" }))), true);
+    assert.equal(await allowed(setDoc(doc(staff.db, "projects/p2/assets/sn2"), note(staff))), false);
+    assert.equal(await allowed(setDoc(doc(staff.db, "projects/p1/assets/sn3"), note(pm))), false);
+    assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/assets/sn1"), { text: "updated", updatedAt: 2 })), true);
+    assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/assets/sn1"), { userId: pm.uid })), false);
+    await admin.doc("projects/p1/assets/pmn").set(note(pm));
+    assert.equal(await allowed(updateDoc(doc(staff.db, "projects/p1/assets/pmn"), { text: "hijack" })), false);
+    assert.equal(await allowed(deleteDoc(doc(staff.db, "projects/p1/assets/sn1"))), false);
+    assert.equal(await allowed(setDoc(doc(staff.db, "projects/p1/tasks/st1"), note(staff))), false);
+    assert.equal(await allowed(setDoc(doc(users.sales.db, "projects/p1/assets/x1"), note(users.sales))), false);
+    assert.equal(await allowed(deleteDoc(doc(pm.db, "projects/p1/assets/sn1"))), true);
+    // Storage: staff on the team upload new files, not elsewhere, and never delete.
+    const png = new Uint8Array([137, 80, 78, 71]);
+    const file = (u, path) => ref(u.storage, path);
+    assert.equal(await allowed(uploadBytes(file(staff, "projects/p1/sf1/logo.png"), png, { contentType: "image/png" })), true);
+    assert.equal(await allowed(uploadBytes(file(staff, "projects/p2/sf2/logo.png"), png, { contentType: "image/png" })), false);
+    assert.equal(await allowed(uploadBytes(file(staff, "projects/p1/sf1/logo.png"), png, { contentType: "image/png" })), false);
+    assert.equal(await allowed(deleteObject(file(staff, "projects/p1/sf1/logo.png"))), false);
+    assert.equal(await allowed(uploadBytes(file(users.sales, "projects/p1/x/logo.png"), png, { contentType: "image/png" })), false);
+    assert.equal(await allowed(deleteObject(file(pm, "projects/p1/sf1/logo.png"))), true);
+  });
   test("sales documents: sales and admin write, PM reads, others nothing; shared copies open by link only", async () => {
     const sales = users.sales;
     const d = { kind: "proposal", title: "Proposal", status: "draft", sections: [], userId: sales.uid, createdBy: sales.uid, createdAt: 1 };

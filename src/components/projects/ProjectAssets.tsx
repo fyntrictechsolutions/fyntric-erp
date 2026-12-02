@@ -22,7 +22,7 @@ function KindIcon({ mime = "", className }: { mime?: string; className?: string 
 }
 
 /** Files (designs, documents, credentials sheets) and notes for the project. */
-export function ProjectAssets({ projectId, manages, assets, loading }: ProjectWork & { assets: ProjectAsset[]; loading: boolean }) {
+export function ProjectAssets({ projectId, manages, contributes, assets, loading }: ProjectWork & { assets: ProjectAsset[]; loading: boolean }) {
   const profile = useProfile();
   const input = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState<{ name: string; progress: number } | null>(null);
@@ -82,7 +82,7 @@ export function ProjectAssets({ projectId, manages, assets, loading }: ProjectWo
             </button>
           ))}
         </div>
-        {manages && (
+        {contributes && (
           <div className="flex gap-2">
             <input ref={input} type="file" multiple className="hidden" onChange={(e) => upload(e.target.files)} />
             <Button variant="secondary" onClick={() => setNote("new")}>
@@ -109,11 +109,11 @@ export function ProjectAssets({ projectId, manages, assets, loading }: ProjectWo
         <p className="py-8 text-center text-sm text-muted">Loading…</p>
       ) : !shown.length ? (
         <Card className="px-5 py-10 text-center text-sm text-muted">
-          {assets.length ? "Nothing here." : manages ? "No files or notes yet. Upload designs, documents or logins, or write a note." : "No files or notes yet."}
+          {assets.length ? "Nothing here." : contributes ? "No files or notes yet. Upload designs, documents or logins, or write a note." : "No files or notes yet."}
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((a) => (a.kind === "note" ? <NoteCard key={a.id} note={a} manages={manages} onEdit={() => setNote(a)} onDelete={() => remove(a)} /> : <FileCard key={a.id} file={a} manages={manages} onDelete={() => remove(a)} />))}
+          {shown.map((a) => (a.kind === "note" ? <NoteCard key={a.id} note={a} manages={manages} canEdit={manages || (Boolean(contributes) && a.userId === profile.id)} onEdit={() => setNote(a)} onDelete={() => remove(a)} /> : <FileCard key={a.id} file={a} manages={manages} onDelete={() => remove(a)} />))}
         </div>
       )}
 
@@ -158,21 +158,21 @@ function FileCard({ file, manages, onDelete }: { file: ProjectAsset; manages: bo
   );
 }
 
-function NoteCard({ note, manages, onEdit, onDelete }: { note: ProjectAsset; manages: boolean; onEdit: () => void; onDelete: () => void }) {
+function NoteCard({ note, manages, canEdit, onEdit, onDelete }: { note: ProjectAsset; manages: boolean; canEdit: boolean; onEdit: () => void; onDelete: () => void }) {
   return (
     <Card className="flex flex-col border-amber-500/30 bg-amber-500/5 p-4">
       <div className="flex items-start gap-2">
         <NotebookPen className="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden />
         <p className="min-w-0 flex-1 font-medium break-words text-foreground">{note.title}</p>
+        {canEdit && (
+          <button type="button" onClick={onEdit} className="rounded p-1 text-subtle hover:text-foreground" aria-label="Edit note">
+            <Pencil className="size-3.5" />
+          </button>
+        )}
         {manages && (
-          <>
-            <button type="button" onClick={onEdit} className="rounded p-1 text-subtle hover:text-foreground" aria-label="Edit note">
-              <Pencil className="size-3.5" />
-            </button>
-            <button type="button" onClick={onDelete} className="rounded p-1 text-subtle hover:text-red-600" aria-label="Delete note">
-              <Trash2 className="size-3.5" />
-            </button>
-          </>
+          <button type="button" onClick={onDelete} className="rounded p-1 text-subtle hover:text-red-600" aria-label="Delete note">
+            <Trash2 className="size-3.5" />
+          </button>
         )}
       </div>
       {note.text && <p className="mt-2 max-h-48 overflow-y-auto text-sm whitespace-pre-line break-words text-body">{note.text}</p>}
