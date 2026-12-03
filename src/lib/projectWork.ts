@@ -1,5 +1,5 @@
 import { collection, doc, writeBatch } from "firebase/firestore";
-import { deleteObject, getDownloadURL, ref, uploadBytesResumable } from "firebase/storage";
+import { deleteObject, getBlob, ref, uploadBytesResumable } from "firebase/storage";
 import { loggedAdd, loggedDelete, loggedSet, loggedUpdate } from "@/lib/audit";
 import { db, storage } from "@/lib/firebase";
 import type { BaseRecord, UserProfile } from "@/types";
@@ -37,8 +37,9 @@ export interface ProjectAsset extends BaseRecord {
   title: string;
   /** Notes: the text. */
   text?: string;
-  /** Files: where it's stored and how to open it. */
+  /** Files: where it's stored. Opened with openProjectFile, never by a shareable link. */
   path?: string;
+  /** Older files only: a download link saved at upload. No longer used to open files. */
   url?: string;
   fileName?: string;
   mime?: string;
@@ -124,16 +125,17 @@ export async function addFile(projectId: string, file: File, profile: UserProfil
   const path = `projects/${projectId}/${entry.id}/${fileName}`;
   const mime = file.type || "application/octet-stream";
   const target = ref(storage(), path);
-  const url = await new Promise<string>((resolve, reject) => {
+  await new Promise<void>((resolve, reject) => {
     const task = uploadBytesResumable(target, file, { contentType: mime, contentDisposition: `inline; filename="${fileName}"` });
     task.on(
       "state_changed",
       (s) => onProgress(s.totalBytes ? s.bytesTransferred / s.totalBytes : 0),
       (err) => reject(new Error((err as { code?: string }).code === "storage/unauthorized" ? "Storage refused the file. It may be too large, or you may not be allowed to add files here." : err.message)),
-      () => getDownloadURL(target).then(resolve, reject),
+      () => resolve(),
     );
   });
-  await loggedSet(entry, { kind: "file", title: file.name, path, url, fileName: file.name, mime, size: file.size, ...stamp(profile) });
+  // No download link is made or saved: the file opens only through openProjectFile, for signed-in people with access.
+  await loggedSet(entry, { kind: "file", title: file.name, path, fileName: file.name, mime, size: file.size, ...stamp(profile) });
 }
 
 export async function deleteAsset(projectId: string, asset: ProjectAsset) {
@@ -164,3 +166,41 @@ export const reorderChecklist = (projectId: string, ordered: ChecklistEntry[]) =
 /** Oldest first within the same position, so new entries land at the end. */
 export const byOrder = <T extends { order?: number; createdAt?: unknown }>(a: T, b: T) =>
   (Number(a.order) || 0) - (Number(b.order) || 0) || (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
+
+// ---------- Opening files privately ----------
+
+/** Fetches a project file as the signed-in user. Storage rules check their access on every fetch. */
+export async function projectFileBlob(path: string): Promise<Blob> {
+  return getBlob(ref(storage(), path));
+}
+
+const VIEWABLE = /^(image|video|audio|text)\/|^application\/pdf$/;
+
+/**
+ * Opens a project file in a new tab (or downloads it, for types a browser can't show) from a temporary
+ * in-browser copy. The address is a blob: link that only works in this browser session, so there is no
+ * link that could be copied and opened by someone else.
+ */
+export async function openProjectFile(asset: ProjectAsset): Promise<void> {
+  if (!asset.path) throw new Error("This file has no stored copy.");
+  const name = asset.fileName || asset.title || "file";
+  const viewable = VIEWABLE.test(asset.mime ?? "");
+  // Open the tab straight away (inside the click) so pop-up blockers allow it, then fill it once the file arrives.
+  const tab = viewable ? window.open("", "_blank") : null;
+  try {
+    const blob = await projectFileBlob(asset.path);
+    const url = URL.createObjectURL(asset.mime ? new Blob([blob], { type: asset.mime }) : blob);
+    if (tab) tab.location.href = url;
+    else {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    tab?.close();
+    throw new Error((e as { code?: string }).code === "storage/unauthorized" ? "You don't have access to this file." : `Couldn't open ${name}.`);
+  }
+}
+

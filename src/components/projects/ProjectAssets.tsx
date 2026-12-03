@@ -1,7 +1,7 @@
 "use client";
 
-import { ExternalLink, FileText, Film, Image as ImageIcon, Music, NotebookPen, Pencil, Plus, Trash2, Upload } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { ExternalLink, FileText, Film, Image as ImageIcon, Lock, Music, NotebookPen, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
 import { friendlyError } from "@/components/resource/RecordEditor";
 import { Button } from "@/components/ui/Button";
@@ -11,7 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import { formatBytes } from "@/lib/gallery";
-import { addFile, addNote, deleteAsset, updateNote, type ProjectAsset } from "@/lib/projectWork";
+import { addFile, addNote, deleteAsset, openProjectFile, projectFileBlob, updateNote, type ProjectAsset } from "@/lib/projectWork";
 import type { ProjectWork } from "./ProjectDetail";
 
 function KindIcon({ mime = "", className }: { mime?: string; className?: string }) {
@@ -95,6 +95,17 @@ export function ProjectAssets({ projectId, manages, contributes, assets, loading
         )}
       </div>
 
+      {profile.role === "admin" && (
+        <div className="flex gap-2.5 rounded-lg border border-line bg-tint px-3 py-2.5 text-sm text-muted">
+          <Lock className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
+          <p>
+            <span className="font-medium text-foreground">How these files stay private (admins only see this note).</span> Files here have no shareable link. Each time
+            someone opens a file or a preview loads, the ERP fetches it for that signed-in person, and Storage checks they may see this project (admins, project
+            managers, HR, sales, investors, viewers, and Other Staff on the team; never clients). The file then opens from a temporary copy in their browser, so a
+            link copied from the address bar won&apos;t work for anyone else. Nothing needs to be marked public or private. Notes follow the same access.
+          </p>
+        </div>
+      )}
       {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
       {uploading && (
         <Card className="p-3 text-sm">
@@ -113,7 +124,7 @@ export function ProjectAssets({ projectId, manages, contributes, assets, loading
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((a) => (a.kind === "note" ? <NoteCard key={a.id} note={a} manages={manages} canEdit={manages || (Boolean(contributes) && a.userId === profile.id)} onEdit={() => setNote(a)} onDelete={() => remove(a)} /> : <FileCard key={a.id} file={a} manages={manages} onDelete={() => remove(a)} />))}
+          {shown.map((a) => (a.kind === "note" ? <NoteCard key={a.id} note={a} manages={manages} canEdit={manages || (Boolean(contributes) && a.userId === profile.id)} onEdit={() => setNote(a)} onDelete={() => remove(a)} /> : <FileCard key={a.id} file={a} manages={manages} onOpen={() => openProjectFile(a).catch((e) => setError(friendlyError(e)))} onDelete={() => remove(a)} />))}
         </div>
       )}
 
@@ -122,32 +133,53 @@ export function ProjectAssets({ projectId, manages, contributes, assets, loading
   );
 }
 
-function FileCard({ file, manages, onDelete }: { file: ProjectAsset; manages: boolean; onDelete: () => void }) {
+/** An image preview fetched for the signed-in user (no shareable link). */
+function PrivateImage({ path, alt }: { path: string; alt: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let url: string | null = null;
+    let live = true;
+    projectFileBlob(path)
+      .then((blob) => {
+        if (!live) return;
+        url = URL.createObjectURL(blob);
+        setSrc(url);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [path]);
+  // eslint-disable-next-line @next/next/no-img-element
+  return src ? <img src={src} alt={alt} className="h-36 w-full bg-tint object-cover" /> : <div className="h-36 w-full animate-pulse bg-tint" />;
+}
+
+function FileCard({ file, manages, onOpen, onDelete }: { file: ProjectAsset; manages: boolean; onOpen: () => void; onDelete: () => void }) {
   const isImage = file.mime?.startsWith("image/");
   return (
     <Card className="group flex flex-col overflow-hidden">
-      <a href={file.url} target="_blank" rel="noreferrer" className="block">
-        {isImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={file.url} alt={file.title} loading="lazy" className="h-36 w-full bg-tint object-cover" />
+      <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Open ${file.fileName || file.title}`}>
+        {isImage && file.path ? (
+          <PrivateImage path={file.path} alt={file.title} />
         ) : (
           <div className="grid h-36 place-items-center bg-tint">
             <KindIcon mime={file.mime} className="size-10 text-subtle" />
           </div>
         )}
-      </a>
+      </button>
       <div className="flex items-start gap-2 p-3">
         <div className="min-w-0 flex-1">
-          <a href={file.url} target="_blank" rel="noreferrer" className="block truncate text-sm font-medium text-foreground hover:text-accent hover:underline" title={file.fileName}>
+          <button type="button" onClick={onOpen} className="block max-w-full truncate text-left text-sm font-medium text-foreground hover:text-accent hover:underline" title={file.fileName}>
             {file.fileName || file.title}
-          </a>
+          </button>
           <p className="text-xs text-subtle">
             {formatBytes(file.size)} · {String(file.userName ?? "")} · {formatDate(Number(file.createdAt))}
           </p>
         </div>
-        <a href={file.url} target="_blank" rel="noreferrer" className="rounded p-1 text-subtle hover:text-foreground" aria-label="Open">
+        <button type="button" onClick={onOpen} className="rounded p-1 text-subtle hover:text-foreground" aria-label="Open">
           <ExternalLink className="size-4" />
-        </a>
+        </button>
         {manages && (
           <button type="button" onClick={onDelete} className="rounded p-1 text-subtle hover:text-red-600" aria-label={`Delete ${file.fileName}`}>
             <Trash2 className="size-4" />
