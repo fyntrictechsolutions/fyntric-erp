@@ -74,6 +74,18 @@ service firebase.storage {
       allow delete: if hasRole(['admin', 'sales']);
     }
 
+    // Chat files: chats/{chatId}/{messageId}/{file name}, 2 MB each. Only the chat's members send or open them.
+    function chatMember(chatId) {
+      return request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(chatId)).data.members;
+    }
+
+    match /chats/{chatId}/{msgId}/{name} {
+      allow read: if hasRole(['admin', 'project_manager', 'hr_manager', 'sales', 'staff', 'client']) && chatMember(chatId);
+      allow create: if resource == null && hasRole(['admin', 'project_manager', 'hr_manager', 'sales', 'staff', 'client'])
+        && chatMember(chatId) && request.resource.size <= 2 * 1024 * 1024;
+      allow delete: if hasRole(['admin']);
+    }
+
     // Nothing else is stored.
     match /{path=**} {
       allow read, write: if false;

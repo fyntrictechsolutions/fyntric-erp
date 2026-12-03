@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useProfile } from "@/components/auth/AuthProvider";
+import { useChats } from "@/components/chat/ChatProvider";
 import { NAVIGATION, navVisible } from "@/config/navigation";
 import { InstallApp } from "./InstallApp";
 import { cn } from "@/lib/cn";
@@ -11,6 +12,7 @@ import { Logo } from "./Logo";
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const profile = useProfile();
+  const { unread } = useChats();
 
   const sections = NAVIGATION.map((s) => ({
     ...s,
@@ -46,6 +48,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                     >
                       <Icon className="size-[18px]" aria-hidden />
                       {item.label}
+                      {item.href === "/chat" && unread > 0 && (
+                        <span className="ml-auto min-w-5 rounded-full bg-emerald-600 px-1.5 text-center text-[11px] leading-5 font-semibold text-white" aria-label={`${unread} unread`}>
+                          {unread}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );

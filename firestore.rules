@@ -520,6 +520,81 @@ service cloud.firestore {
       allow delete: if role() == 'admin';
     }
 
+    // ---------- Chat ----------
+
+    // Everyone except investors and viewers (and pending or disabled users) can use chat.
+    function chatRole() {
+      return hasRole(['admin', 'project_manager', 'hr_manager', 'sales', 'staff', 'client']);
+    }
+
+    function chatDoc(chatId) {
+      return get(/databases/$(database)/documents/chats/$(chatId)).data;
+    }
+
+    // The chat directory: the name and role of each person who can chat, so anyone can start a chat with them.
+    // People keep their own entry up to date; admins keep everyone's in step with Users & roles.
+    match /chatUsers/{uid} {
+      allow read: if chatRole();
+      allow create, update: if chatRole()
+        && (role() == 'admin' || (request.auth.uid == uid && request.resource.data.role == role()))
+        && request.resource.data.role in ['admin', 'project_manager', 'hr_manager', 'sales', 'staff', 'client']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120;
+      allow delete: if role() == 'admin';
+    }
+
+    // A chat between two people (id dm_{uid}_{uid}, sorted) or a group. Only its members read it.
+    match /chats/{chatId} {
+      allow read: if chatRole() && request.auth.uid in resource.data.members;
+      // Anyone who can chat starts a direct chat with anyone in the directory.
+      allow create: if chatRole()
+        && request.resource.data.type == 'direct'
+        && request.resource.data.members.size() == 2
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && chatId == 'dm_' + request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && exists(/databases/$(database)/documents/chatUsers/$(request.resource.data.members[0]))
+        && exists(/databases/$(database)/documents/chatUsers/$(request.resource.data.members[1]))
+        && request.resource.data.createdBy == request.auth.uid;
+      // Only admins create groups.
+      allow create: if role() == 'admin'
+        && request.resource.data.type == 'group'
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.members.size() <= 300
+        && request.resource.data.createdBy == request.auth.uid;
+      // Members record the latest message, and each one when they last read it.
+      allow update: if chatRole() && request.auth.uid in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last', 'updatedAt', 'reads'])
+        && request.resource.data.get('reads', {}).diff(resource.data.get('reads', {})).affectedKeys().hasOnly([request.auth.uid]);
+      // Admins rename groups and change who is in them.
+      allow update: if role() == 'admin' && request.auth.uid in resource.data.members
+        && resource.data.type == 'group' && request.resource.data.type == 'group'
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.members.size() <= 300
+        && unchanged(['createdBy', 'createdAt']);
+      allow delete: if role() == 'admin' && resource.data.type == 'group' && request.auth.uid in resource.data.members;
+
+      // Messages: members read them and send their own (files up to 2 MB). Nobody edits them;
+      // admins remove a group's messages when deleting the group.
+      match /messages/{msgId} {
+        allow read: if chatRole() && request.auth.uid in chatDoc(chatId).members;
+        allow create: if chatRole() && request.auth.uid in chatDoc(chatId).members
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() <= 5000
+          && (!('file' in request.resource.data)
+            || (request.resource.data.file.size is int && request.resource.data.file.size <= 2097152
+              && request.resource.data.file.path.matches('chats/' + chatId + '/' + msgId + '/.+')));
+        allow delete: if role() == 'admin' && chatDoc(chatId).type == 'group' && request.auth.uid in chatDoc(chatId).members;
+      }
+    }
+
+    // Where to send chat notifications: one entry per browser or installed app a person turned them on in.
+    // The notification service reads the members' entries with the sender's sign-in.
+    match /pushSubs/{uid}/devices/{deviceId} {
+      allow read: if chatRole();
+      allow create, update, delete: if chatRole() && request.auth.uid == uid;
+    }
+
     // Anything not listed above is closed.
     match /{document=**} {
       allow read, write: if false;

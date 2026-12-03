@@ -707,3 +707,89 @@ describe("project assets: admin only and public links", () => {
     assert.equal(await allowed(getDoc(doc(anon, "publicAssets", token))), true); // missing doc reads as empty, not an error
   });
 });
+
+describe("chat", () => {
+  const CHATTERS = ["admin", "project_manager", "hr_manager", "sales", "staff", "client"];
+  const dm = (a, b) => { const m = [a, b].sort(); return { id: `dm_${m[0]}_${m[1]}`, members: m }; };
+  test("directory: people who can chat add themselves with their real role; investors and viewers can't use it", async () => {
+    for (const r of CHATTERS) {
+      assert.equal(await allowed(setDoc(doc(users[r].db, "chatUsers", users[r].uid), { name: r, role: r, updatedAt: 1 })), true, r);
+    }
+    assert.equal(await allowed(setDoc(doc(users.staff.db, "chatUsers", users.staff.uid), { name: "x", role: "admin", updatedAt: 1 })), false);
+    assert.equal(await allowed(setDoc(doc(users.staff.db, "chatUsers", users.sales.uid), { name: "x", role: "sales", updatedAt: 1 })), false);
+    assert.equal(await allowed(getDocs(collection(users.staff.db, "chatUsers"))), true);
+    for (const r of ["investor", "viewer", "pending"]) {
+      assert.equal(await allowed(getDocs(collection(users[r].db, "chatUsers"))), false, r);
+      assert.equal(await allowed(setDoc(doc(users[r].db, "chatUsers", users[r].uid), { name: r, role: "staff", updatedAt: 1 })), false, r);
+    }
+    assert.equal(await allowed(setDoc(doc(users.admin.db, "chatUsers", users.investor.uid), { name: "inv", role: "investor", updatedAt: 1 })), false);
+  });
+  test("direct chats: anyone who can chat starts one; only the two people read it and its messages", async () => {
+    const staff = users.staff, sales = users.sales;
+    const c = dm(staff.uid, sales.uid);
+    const chat = { type: "direct", members: c.members, createdBy: staff.uid, createdAt: 1, updatedAt: 1, last: null, reads: {} };
+    assert.equal(await allowed(setDoc(doc(staff.db, "chats", "dm_wrong_id"), chat)), false);
+    assert.equal(await allowed(setDoc(doc(staff.db, "chats", c.id), { ...chat, members: [...c.members].reverse() })), false);
+    const iv = dm(staff.uid, users.investor.uid);
+    assert.equal(await allowed(setDoc(doc(staff.db, "chats", iv.id), { ...chat, members: iv.members })), false); // investor isn't in the directory
+    const other = dm(users.hr_manager.uid, sales.uid);
+    assert.equal(await allowed(setDoc(doc(staff.db, "chats", other.id), { ...chat, members: other.members })), false); // not a member
+    assert.equal(await allowed(setDoc(doc(staff.db, "chats", c.id), chat)), true);
+    assert.equal(await allowed(getDoc(doc(sales.db, "chats", c.id))), true);
+    assert.equal(await allowed(getDocs(query(collection(sales.db, "chats"), where("members", "array-contains", sales.uid)))), true);
+    assert.equal(await allowed(getDoc(doc(users.hr_manager.db, "chats", c.id))), false);
+    assert.equal(await allowed(getDoc(doc(users.admin.db, "chats", c.id))), false);
+    const msg = { from: staff.uid, fromName: "Staff", text: "Hi", createdAt: 2 };
+    assert.equal(await allowed(setDoc(doc(staff.db, "chats", c.id, "messages", "m1"), msg)), true);
+    assert.equal(await allowed(setDoc(doc(sales.db, "chats", c.id, "messages", "m2"), msg)), false); // pretending to be staff
+    assert.equal(await allowed(setDoc(doc(users.hr_manager.db, "chats", c.id, "messages", "m3"), { ...msg, from: users.hr_manager.uid })), false);
+    assert.equal(await allowed(setDoc(doc(staff.db, "chats", c.id, "messages", "m4"), { ...msg, file: { name: "a.zip", size: 3 * 1024 * 1024, mime: "x", path: `chats/${c.id}/m4/a.zip` } })), false);
+    assert.equal(await allowed(setDoc(doc(staff.db, "chats", c.id, "messages", "m5"), { ...msg, file: { name: "a.pdf", size: 1024, mime: "application/pdf", path: `chats/${c.id}/m5/a.pdf` } })), true);
+    assert.equal(await allowed(getDocs(collection(sales.db, "chats", c.id, "messages"))), true);
+    assert.equal(await allowed(getDocs(collection(users.hr_manager.db, "chats", c.id, "messages"))), false);
+    assert.equal(await allowed(updateDoc(doc(staff.db, "chats", c.id, "messages", "m1"), { text: "edited" })), false);
+    // Preview and own read time only.
+    assert.equal(await allowed(updateDoc(doc(staff.db, "chats", c.id), { last: { text: "Hi", from: staff.uid, fromName: "Staff", at: 2 }, updatedAt: 2, [`reads.${staff.uid}`]: 2 })), true);
+    assert.equal(await allowed(updateDoc(doc(sales.db, "chats", c.id), { [`reads.${sales.uid}`]: 3 })), true);
+    assert.equal(await allowed(updateDoc(doc(sales.db, "chats", c.id), { [`reads.${staff.uid}`]: 0 })), false);
+    assert.equal(await allowed(updateDoc(doc(sales.db, "chats", c.id), { members: [sales.uid, users.hr_manager.uid] })), false);
+    assert.equal(await allowed(deleteDoc(doc(staff.db, "chats", c.id))), false);
+    // Files: members upload up to 2 MB and open them; others can't.
+    const f = (u, p) => ref(u.storage, p);
+    assert.equal(await allowed(uploadBytes(f(staff, `chats/${c.id}/m5/a.pdf`), new Uint8Array(1024))), true);
+    assert.equal(await allowed(getBytes(f(sales, `chats/${c.id}/m5/a.pdf`))), true);
+    assert.equal(await allowed(getBytes(f(users.hr_manager, `chats/${c.id}/m5/a.pdf`))), false);
+    assert.equal(await allowed(uploadBytes(f(staff, `chats/${c.id}/m6/big.bin`), new Uint8Array(2 * 1024 * 1024 + 1))), false);
+    assert.equal(await allowed(uploadBytes(f(users.hr_manager, `chats/${c.id}/m7/x.txt`), new Uint8Array(3))), false);
+    assert.equal(await allowed(deleteObject(f(staff, `chats/${c.id}/m5/a.pdf`))), false);
+    // Investors and viewers have no chat at all, even if they were a member.
+    await admin.doc("chats/legacy").set({ type: "group", name: "Old", members: [users.investor.uid, users.viewer.uid], createdBy: users.admin.uid, createdAt: 1 });
+    assert.equal(await allowed(getDoc(doc(users.investor.db, "chats", "legacy"))), false);
+    assert.equal(await allowed(getDocs(collection(users.investor.db, "chats", "legacy", "messages"))), false);
+  });
+  test("groups: only admins create, rename and change members; members chat", async () => {
+    const a = users.admin, staff = users.staff;
+    const g = { type: "group", name: "Delivery", members: [a.uid, staff.uid], createdBy: a.uid, createdAt: 1, updatedAt: 1, last: null, reads: {} };
+    assert.equal(await allowed(setDoc(doc(staff.db, "chats", "g-staff"), { ...g, createdBy: staff.uid })), false);
+    assert.equal(await allowed(setDoc(doc(users.project_manager.db, "chats", "g-pm"), { ...g, members: [users.project_manager.uid], createdBy: users.project_manager.uid })), false);
+    assert.equal(await allowed(setDoc(doc(a.db, "chats", "g1"), g)), true);
+    assert.equal(await allowed(setDoc(doc(staff.db, "chats", "g1", "messages", "x"), { from: staff.uid, fromName: "S", text: "hello team", createdAt: 3 })), true);
+    assert.equal(await allowed(getDoc(doc(users.sales.db, "chats", "g1"))), false);
+    assert.equal(await allowed(updateDoc(doc(staff.db, "chats", "g1"), { name: "Mine" })), false);
+    assert.equal(await allowed(updateDoc(doc(staff.db, "chats", "g1"), { members: [a.uid, staff.uid, users.sales.uid] })), false);
+    assert.equal(await allowed(updateDoc(doc(a.db, "chats", "g1"), { name: "Delivery team", members: [a.uid, staff.uid, users.sales.uid], updatedAt: 4 })), true);
+    assert.equal(await allowed(getDoc(doc(users.sales.db, "chats", "g1"))), true);
+    assert.equal(await allowed(deleteDoc(doc(staff.db, "chats", "g1"))), false);
+    assert.equal(await allowed(deleteDoc(doc(staff.db, "chats", "g1", "messages", "x"))), false);
+    assert.equal(await allowed(deleteDoc(doc(a.db, "chats", "g1", "messages", "x"))), true);
+    assert.equal(await allowed(deleteDoc(doc(a.db, "chats", "g1"))), true);
+  });
+  test("push devices: people save their own; other chatters can read them to notify", async () => {
+    const d = { endpoint: "https://fcm.googleapis.com/fcm/send/x", p256dh: "k", auth: "a", createdAt: 1 };
+    assert.equal(await allowed(setDoc(doc(users.staff.db, "pushSubs", users.staff.uid, "devices", "d1"), d)), true);
+    assert.equal(await allowed(setDoc(doc(users.staff.db, "pushSubs", users.sales.uid, "devices", "d1"), d)), false);
+    assert.equal(await allowed(getDocs(collection(users.sales.db, "pushSubs", users.staff.uid, "devices"))), true);
+    assert.equal(await allowed(getDocs(collection(users.viewer.db, "pushSubs", users.staff.uid, "devices"))), false);
+    assert.equal(await allowed(deleteDoc(doc(users.staff.db, "pushSubs", users.staff.uid, "devices", "d1"))), true);
+  });
+});
