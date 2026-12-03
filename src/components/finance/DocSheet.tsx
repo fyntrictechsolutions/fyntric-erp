@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { SignatureBlock } from "@/components/common/Signature";
 import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { useSettings } from "@/components/settings/SettingsProvider";
 import { cn } from "@/lib/cn";
@@ -74,14 +75,12 @@ export function PaymentDetails() {
   );
 }
 
-export function Signatory() {
+/** "For {company}" with the chosen signature (or a blank line to sign by hand), at the end of the document. */
+export function Signatory({ signatory }: { signatory?: unknown }) {
   const b = useSettings().business;
   return (
-    <div className="print-keep mt-10 flex justify-end text-sm print:mt-6">
-      <div className="text-center">
-        <p className="text-slate-600">For {b.name}</p>
-        <div className="mt-12 w-56 print:mt-10 border-t border-slate-300 pt-1 text-xs text-slate-500">Authorised signatory</div>
-      </div>
+    <div className="print-keep mt-10 flex justify-end print:mt-6">
+      <SignatureBlock signatory={signatory} company={b.name} />
     </div>
   );
 }

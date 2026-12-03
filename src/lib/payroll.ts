@@ -1,4 +1,5 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
+import type { Signatory } from "@/lib/signatures";
 import type { Settings } from "@/components/settings/SettingsProvider";
 import type { CommissionSlab } from "@/config/settingsDefaults";
 import { loggedDelete, loggedSet } from "@/lib/audit";
@@ -56,6 +57,8 @@ export interface PayslipData {
   notes?: string | null;
   emailedAt?: number | null;
   emailedTo?: string | null;
+  /** Who signs the payslip (Settings → Signatures); without one it says it needs no signature. */
+  signatory?: Signatory | null;
 }
 
 export type Payslip = PayslipData & BaseRecord;

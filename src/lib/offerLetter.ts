@@ -1,5 +1,6 @@
 import type { BusinessSettings, OfferSettings } from "@/config/settingsDefaults";
 import { formatCurrency, formatDate } from "@/lib/format";
+import type { Signatory } from "@/lib/signatures";
 
 /** What HR fills in for one candidate. */
 export interface OfferInput {
@@ -23,6 +24,8 @@ export interface OfferLetter extends OfferInput {
   terms: string;
   signatoryName: string;
   signatoryTitle: string;
+  /** The saved signature picked for this letter (its image is printed above the name). */
+  signatory?: Signatory | null;
   issuedOn: string;
   preparedBy: string;
   sentAt?: number | null;
@@ -39,6 +42,7 @@ export function buildOfferLetter(
   business: BusinessSettings,
   preparedBy: string,
   issuedOn: string,
+  signatory: Signatory | null = null,
 ): OfferLetter {
   const values: Record<string, string> = {
     name: candidateName,
@@ -61,8 +65,9 @@ export function buildOfferLetter(
     subject: fillTemplate(template.subject, values),
     body: fillTemplate(template.body, values),
     terms: fillTemplate(template.terms, values),
-    signatoryName: template.signatoryName,
-    signatoryTitle: template.signatoryTitle,
+    signatoryName: signatory?.name ?? template.signatoryName,
+    signatoryTitle: signatory ? signatory.designation : template.signatoryTitle,
+    signatory,
     issuedOn,
     preparedBy,
     sentAt: null,

@@ -16,10 +16,11 @@ import type { LineItem } from "@/config/modules";
 import { invoicesModule, paymentsModule } from "@/config/modules/finance";
 import { canRead } from "@/config/roles";
 import { useRecord, useRecordsWhere } from "@/hooks/useCollection";
+import { SignatoryBar } from "@/components/common/Signature";
 import { moduleAccess } from "@/lib/access";
 import { amountInWords } from "@/lib/amountInWords";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { deleteRecord } from "@/lib/records";
+import { deleteRecord, updateRecord } from "@/lib/records";
 import { joinLines, mailHref, whatsAppHref } from "@/lib/share";
 import type { BaseRecord } from "@/types";
 import { AmountRows, gstState, PaymentDetails, Sheet, SheetHeader, SheetLabel, Signatory } from "./DocSheet";
@@ -121,6 +122,7 @@ function InvoiceDetail({ id }: { id: string }) {
         <p className="mb-4 text-xs text-subtle">WhatsApp and Email open with a summary filled in. To send the full invoice, use Print / PDF, save it as a PDF and attach it.</p>
       </div>
 
+      <SignatoryBar value={inv.signatory} canEdit={access.canEdit(inv)} save={(signatory) => updateRecord("invoices", inv.id, { signatory })} />
       <InvoiceSheet inv={inv} client={client} payments={seesPayments ? [...payments.data].sort(byDate) : null} />
 
       {editing && <RecordEditor module={invoicesModule} record={inv} onClose={() => setEditing(false)} />}
@@ -271,7 +273,7 @@ function InvoiceSheet({ inv, client, payments }: { inv: BaseRecord; client: Base
       {/* Bank details and the signature stay together at the end, never split across pages. */}
       <div className="print-keep">
         {balance > 0 && <PaymentDetails />}
-        <Signatory />
+        <Signatory signatory={inv.signatory} />
       </div>
     </Sheet>
   );

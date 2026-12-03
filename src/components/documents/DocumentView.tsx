@@ -22,8 +22,12 @@ import { moduleAccess } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import { formatDate, todayISO } from "@/lib/format";
 import { discountsOf, groupedTotals } from "@/lib/lineItems";
-import { deleteDocument, highlightsFrom, KINDS, PROFILE_ID, removeSignedCopy, reviseProposal, saveDoc, statusLabel, statusTone, uploadImage, uploadSignedCopy, DEFAULT_COST_BLOCKS, type CostBlock, type DocImage, type Fact, type Milestone, type SalesDoc, type Section, type SignedFile } from "@/lib/salesDocs";
+import { deleteDocument, highlightsFrom, KINDS, PROFILE_ID, removeSignedCopy, reviseProposal, saveDoc, shareDoc, statusLabel, statusTone, uploadImage, uploadSignedCopy, DEFAULT_COST_BLOCKS, type CostBlock, type DocImage, type Fact, type Milestone, type SalesDoc, type Section, type SignedFile } from "@/lib/salesDocs";
 import { DocumentSheet } from "./DocumentSheet";
+import { SignatoryPicker } from "@/components/common/Signature";
+
+/** Documents with a signature block for the company. */
+const SIGNED_KINDS = ["proposal", "nda", "agreement"];
 import { CostBlocksEditor, MilestonesEditor } from "./PricingEditor";
 import { ShareDialog, useCaseStudies } from "./ShareDialog";
 
@@ -141,6 +145,22 @@ function DocumentView({ id }: { id: string }) {
           <SignedCopies d={d} canEdit={canEdit} onUpload={() => setSigning(true)} onError={setError} />
         )}
       </div>
+
+      {!editing && deal && SIGNED_KINDS.includes(d.kind) && (
+        <div className="mb-4 rounded-xl border border-line bg-surface px-4 py-3 print:hidden">
+          <SignatoryPicker
+            value={d.signatory}
+            disabled={!canEdit || d.status === "signed" || d.status === "superseded"}
+            onChange={(signatory) =>
+              run(async () => {
+                await saveDoc(d.id, { signatory });
+                // Keep the shared link showing the same signature.
+                if (d.shareToken) await shareDoc({ ...d, signatory }, settings.business, d.id === PROFILE_ID ? highlightsFrom(cases.data) : undefined);
+              })
+            }
+          />
+        </div>
+      )}
 
       {editing ? (
         <DocEditor

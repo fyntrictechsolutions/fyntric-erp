@@ -6,6 +6,8 @@ import { useState } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
 import { BackLink, Loading, NotFound, WithRecordId } from "@/components/common/DetailShell";
 import { Sheet, SheetHeader, SheetLabel } from "@/components/finance/DocSheet";
+import { SignatoryBar, SignatureBlock } from "@/components/common/Signature";
+import { updateRecord } from "@/lib/records";
 import { NoAccess } from "@/components/resource/ModulePage";
 import { friendlyError } from "@/components/resource/RecordEditor";
 import { useSettings } from "@/components/settings/SettingsProvider";
@@ -170,6 +172,7 @@ function PayslipView({ id }: { id: string }) {
         )}
       </div>
 
+      {manages && <SignatoryBar value={slip.signatory} canEdit save={(signatory) => updateRecord("payroll", slip.id, { signatory })} />}
       <Sheet className="max-w-3xl">
         <SheetHeader
           title="Payslip"
@@ -214,7 +217,13 @@ function PayslipView({ id }: { id: string }) {
           <p className="text-xl font-semibold tabular-nums text-slate-900">{formatCurrency(slip.net)}</p>
         </section>
         {slip.notes && <p className="mt-4 text-sm text-slate-600">Note: {slip.notes}</p>}
-        <p className="mt-8 text-center text-xs text-slate-400">This is a computer-generated payslip and does not need a signature.</p>
+        {slip.signatory ? (
+          <div className="mt-10 flex justify-end">
+            <SignatureBlock signatory={slip.signatory} company={b.name} />
+          </div>
+        ) : (
+          <p className="mt-8 text-center text-xs text-slate-400">This is a computer-generated payslip and does not need a signature.</p>
+        )}
       </Sheet>
 
       {mode === "edit" && <PayslipEditor slip={slip} onClose={() => setMode(null)} onSaved={() => setMode(null)} />}

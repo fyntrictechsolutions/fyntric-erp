@@ -1,4 +1,5 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from "firebase/firestore";
+import type { Signatory } from "@/lib/signatures";
 import { deleteObject, getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import type { LineItem } from "@/config/modules/types";
 import type { BusinessSettings } from "@/config/settingsDefaults";
@@ -146,6 +147,8 @@ export interface DocFields {
   images?: DocImage[];
   /** Templates (one per kind) and the company profile are library entries. */
   template?: boolean;
+  /** Who signs for the company (a copy of a saved signature: name, designation and image). */
+  signatory?: Signatory | null;
   /** Who signed or accepted it for the other side, and when. */
   signedBy?: string | null;
   signedTitle?: string | null;
