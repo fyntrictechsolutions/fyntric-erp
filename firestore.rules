@@ -341,6 +341,15 @@ service cloud.firestore {
       allow delete: if hasRole(['admin', 'sales']);
     }
 
+    // Project files and notes an admin made public. Anyone with the link (a long random id) reads that one copy;
+    // nobody can list them. Make private deletes the copy.
+    match /publicAssets/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if role() == 'admin' && token.size() >= 20;
+      allow delete: if role() == 'admin';
+    }
+
     match /products/{id} {
       // Other Staff (engineering) don't see selling prices.
       allow read: if hasRole(['admin', 'project_manager', 'hr_manager', 'sales', 'investor', 'viewer']);
@@ -359,6 +368,11 @@ service cloud.firestore {
         || (role() == 'staff' && onTeam(resource.data)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['progress', 'updatedAt']));
       allow delete: if hasRole(['admin', 'project_manager']);
+
+      // Admin-only files and notes (keys, certificates, secrets): nobody but admins can read or change them.
+      match /adminAssets/{itemId} {
+        allow read, write: if role() == 'admin';
+      }
 
       // The project's task board, files and notes, and delivery checklist. The whole team (and
       // investors and viewers) can look; admins and project managers run them. Clients don't see them.

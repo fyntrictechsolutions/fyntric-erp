@@ -656,3 +656,54 @@ describe("website products", () => {
     assert.equal(await allowed(setDoc(doc(anon, "websiteProducts/salesmate"), p)), false);
   });
 });
+
+describe("project assets: admin only and public links", () => {
+  test("admin-only items are readable and writable by admins only", async () => {
+    const staff = users.staff;
+    await admin.doc(`users/${staff.uid}`).update({ employeeId: "empS" });
+    await admin.doc("projects/p1").update({ teamIds: ["empS"] });
+    const key = { kind: "note", title: "Server key", text: "secret", userId: users.admin.uid, createdBy: users.admin.uid, createdAt: 1 };
+    assert.equal(await allowed(setDoc(doc(users.admin.db, "projects/p1/adminAssets/k1"), key)), true);
+    assert.equal(await allowed(getDocs(collection(users.admin.db, "projects/p1/adminAssets"))), true);
+    for (const r of ["project_manager", "staff", "sales", "hr_manager", "client", "investor"]) {
+      assert.equal(await allowed(getDoc(doc(users[r].db, "projects/p1/adminAssets/k1"))), false, r);
+      assert.equal(await allowed(getDocs(collection(users[r].db, "projects/p1/adminAssets"))), false, r);
+      assert.equal(await allowed(setDoc(doc(users[r].db, "projects/p1/adminAssets/x"), key)), false, r);
+    }
+    const pem = new Uint8Array([45, 45, 45, 45]);
+    const f = (u, p) => ref(u.storage, p);
+    assert.equal(await allowed(uploadBytes(f(users.admin, "projects/p1/admin/k2/server.pem"), pem)), true);
+    assert.equal(await allowed(getBytes(f(users.admin, "projects/p1/admin/k2/server.pem"))), true);
+    for (const r of ["project_manager", "staff"]) {
+      assert.equal(await allowed(getBytes(f(users[r], "projects/p1/admin/k2/server.pem"))), false, r);
+      assert.equal(await allowed(uploadBytes(f(users[r], "projects/p1/admin/k3/x.pem"), pem)), false, r);
+      assert.equal(await allowed(deleteObject(f(users[r], "projects/p1/admin/k2/server.pem"))), false, r);
+    }
+    assert.equal(await allowed(deleteObject(f(users.admin, "projects/p1/admin/k2/server.pem"))), true);
+  });
+  test("public copies: anyone opens one by its link, nobody lists them, only admins make or remove them", async () => {
+    const token = "pubtoken1234567890abcdef";
+    const copy = { kind: "note", title: "Brief", text: "hello", from: "Fyntric", projectId: "p1", assetId: "a1", sharedAt: 1 };
+    assert.equal(await allowed(setDoc(doc(users.admin.db, "publicAssets", token), copy)), true);
+    assert.equal(await allowed(setDoc(doc(users.admin.db, "publicAssets", "short"), copy)), false);
+    for (const r of ["project_manager", "staff", "sales"]) {
+      assert.equal(await allowed(setDoc(doc(users[r].db, "publicAssets", token + r), copy)), false, r);
+      assert.equal(await allowed(deleteDoc(doc(users[r].db, "publicAssets", token))), false, r);
+    }
+    const anonApp = initializeApp({ apiKey: "demo", projectId: PROJECT }, `anon-${Math.random()}`);
+    apps.push(anonApp);
+    const anon = getFirestore(anonApp);
+    connectFirestoreEmulator(anon, "127.0.0.1", 8080);
+    assert.equal(await allowed(getDoc(doc(anon, "publicAssets", token))), true);
+    assert.equal(await allowed(getDocs(collection(anon, "publicAssets"))), false);
+    assert.equal(await allowed(getDocs(collection(users.staff.db, "publicAssets"))), false);
+    const bytes = new Uint8Array([1, 2, 3]);
+    const f = (u, p) => ref(u.storage, p);
+    assert.equal(await allowed(uploadBytes(f(users.admin, `public/${token}/brief.pdf`), bytes)), true);
+    assert.equal(await allowed(uploadBytes(f(users.staff, `public/${token}x/brief.pdf`), bytes)), false);
+    assert.equal(await allowed(deleteObject(f(users.staff, `public/${token}/brief.pdf`))), false);
+    assert.equal(await allowed(deleteObject(f(users.admin, `public/${token}/brief.pdf`))), true);
+    assert.equal(await allowed(deleteDoc(doc(users.admin.db, "publicAssets", token))), true);
+    assert.equal(await allowed(getDoc(doc(anon, "publicAssets", token))), true); // missing doc reads as empty, not an error
+  });
+});
