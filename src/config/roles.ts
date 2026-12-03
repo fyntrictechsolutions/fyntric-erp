@@ -48,6 +48,9 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
 /** Roles that belong to Fyntric employees (they get attendance, leave, timesheets, expenses). */
 export const INTERNAL_ROLES: Role[] = ["admin", "project_manager", "hr_manager", "sales", "staff"];
 
+/** Roles that can use Chat (everyone except investors and viewers). Mirrors chatRole() in firestore.rules. */
+export const CHAT_ROLES: Role[] = ["admin", "project_manager", "hr_manager", "sales", "staff", "client"];
+
 /** Roles that get an employee record automatically when approved or invited. */
 export const EMPLOYEE_ROLES: Role[] = ["project_manager", "hr_manager", "sales", "staff"];
 

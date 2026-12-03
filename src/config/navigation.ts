@@ -1,6 +1,6 @@
-import { BarChart3, Banknote, PiggyBank, FileStack, Globe, History, Images, LayoutDashboard, LifeBuoy, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BarChart3, Banknote, MessageCircle, PiggyBank, FileStack, Globe, History, Images, LayoutDashboard, LifeBuoy, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
 import { MODULES } from "@/config/modules";
-import { canRead, INTERNAL_ROLES, type ModuleKey, type Role } from "@/config/roles";
+import { canRead, CHAT_ROLES, INTERNAL_ROLES, type ModuleKey, type Role } from "@/config/roles";
 
 export interface NavItem {
   label: string;
@@ -24,7 +24,7 @@ function moduleItem(key: ModuleKey, extra: Partial<NavItem> = {}): NavItem {
 
 /** Sidebar menu. Add a page here and it appears for every role allowed to read its module. */
 export const NAVIGATION: NavSection[] = [
-  { items: [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }] },
+  { items: [{ label: "Dashboard", href: "/dashboard", icon: LayoutDashboard }, { label: "Chat", href: "/chat", icon: MessageCircle, roles: CHAT_ROLES }] },
   {
     title: "HR",
     items: [

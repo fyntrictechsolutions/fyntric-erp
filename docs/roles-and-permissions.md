@@ -16,6 +16,7 @@ Legend: **Full** = view, add, edit, delete all records · **View** = read-only, 
 
 | Module | Admin | Project Manager | HR Manager | Sales Staff | Other Staff | Client | Investor | Viewer |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Chat | Full (creates groups) | Chat | Chat | Chat | Chat | Chat | – | – |
 | Employees | Full | View | View | – | – | – | View | View |
 | Attendance (team view) | Full | View & correct | View | – | – | – | View | View |
 | My Attendance (check in/out) | Own | Own | Own | Own | Own | – | – | – |
@@ -73,3 +74,7 @@ Legend: **Full** = view, add, edit, delete all records · **View** = read-only, 
 Each record names the investor by investor ID only (`investorNo`, e.g. FTI-001, stored on `users/{uid}` and given on their first investment).
 An investor sees other investors as "Investor FTI-00x" and their reference and notes as "Private". A withdrawal's `kind` is `profit` (capital unchanged) or `capital` (capital in business goes down).
 
+
+**Chat** (`/chat`) is for everyone except **investors and viewers** (and pending or disabled users): admins, project managers, HR managers, sales, Other Staff and clients.
+Anyone who can chat starts a direct chat with anyone in the directory (`chatUsers`); only **admins** create groups, rename them, change members or delete them.
+Only a chat's members read it and its messages (`chats/{id}/messages`). Files go to Storage at `chats/{id}/{messageId}/` with a **2 MB** limit per file, and only members open them.

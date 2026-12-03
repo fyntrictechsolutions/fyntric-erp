@@ -139,6 +139,18 @@ HR > Payroll can email each payslip PDF to the employee. It sends through an SMT
 
 Until these are set, **Email to employee** downloads the PDF and opens an email draft to attach it to. Only admins and HR managers can send: `/api/payslip-email` checks the caller's Firebase sign-in and role.
 
+### 7. Chat notifications when the app is closed (optional)
+
+While the app is open, new chat messages pop up on any page with a chime. To also notify people when the app is closed (phones, computers, the installed app), add web push keys in Vercel and redeploy. Make a key pair once with `npx web-push generate-vapid-keys`, then set:
+
+| Variable | Value |
+| --- | --- |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | the public key |
+| `VAPID_PRIVATE_KEY` | the private key (mark it Sensitive) |
+| `VAPID_SUBJECT` | `mailto:info@fyntrictech.co.in` (optional) |
+
+Each person then turns notifications on per device with the bell in Chat. On iPhone and iPad this works only in the app added to the Home Screen (iOS 16.4 or later). `/api/chat-push` checks the sender's sign-in and reads the chat with it, so only members can notify, and only about their own message.
+
 ## Local development
 
 ```bash
