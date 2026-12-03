@@ -9,6 +9,7 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { amountInWords } from "@/lib/amountInWords";
 import { groupedTotals } from "@/lib/lineItems";
 import { QrCode } from "@/components/ui/QrCode";
+import { signatoryOf } from "@/lib/signatures";
 import { amcBase, blockHours, blockTotal, DEFAULT_AMC, discountFactor, isHourly, KINDS, proposalCost, proposalDiscount, proposalTotal, rowRate, type CostBlock, type DocFields, type SharedCopy } from "@/lib/salesDocs";
 
 type Business = SharedCopy["business"] | BusinessSettings;
@@ -572,10 +573,18 @@ function Row({ label, value }: { label: string; value: number }) {
   );
 }
 
-function SignLine({ label, value, tall }: { label: string; value?: string | null; tall?: boolean }) {
+function SignLine({ label, value, tall, image }: { label: string; value?: string | null; tall?: boolean; image?: string | null }) {
   return (
     <div className="text-sm">
-      <span className={cn("block border-b border-slate-300 pb-0.5 text-slate-900", tall ? "min-h-16" : "min-h-7")}>{value}</span>
+      <span className={cn("block border-b border-slate-300 pb-0.5 text-slate-900", image ? "flex min-h-16 items-end" : tall ? "min-h-16" : "min-h-7")}>
+        {image ? (
+          // The signature picture saved with the document (a small data URL).
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={image} alt="Signature" className="max-h-16 max-w-[14rem] object-contain" />
+        ) : (
+          value
+        )}
+      </span>
       <span className="mt-1 block text-xs text-slate-500">{label}</span>
     </div>
   );
@@ -583,6 +592,7 @@ function SignLine({ label, value, tall }: { label: string; value?: string | null
 
 /** The declaration page at the end of a proposal: the client signs it to accept scope, price and terms. */
 function Acceptance({ d, b }: { d: DocFields; b: Business }) {
+  const s = signatoryOf(d.signatory);
   return (
     <section className="mt-10 border-t-2 border-slate-900 pt-6 print:break-before-page print:border-t-0 print:pt-0">
       <h2 className="text-[17px] font-semibold text-slate-900">{d.sections.length + 1}. Acceptance</h2>
@@ -598,9 +608,9 @@ function Acceptance({ d, b }: { d: DocFields; b: Business }) {
       <div className="mt-8 grid gap-10 sm:grid-cols-2">
         <div className="space-y-5">
           <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">For {b.name}</p>
-          <SignLine label="Authorized signature" />
-          <SignLine label="Name & designation" />
-          <SignLine label="Date" />
+          <SignLine label="Authorized signature" image={s?.image} />
+          <SignLine label="Name & designation" value={s ? [s.name, s.designation].filter(Boolean).join(", ") : ""} />
+          <SignLine label="Date" value={s && d.date ? formatDate(d.date) : ""} />
         </div>
         <div className="space-y-5">
           <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">For the client (declaration accepted)</p>
@@ -615,16 +625,17 @@ function Acceptance({ d, b }: { d: DocFields; b: Business }) {
 }
 
 function Signatures({ d, b }: { d: DocFields; b: Business }) {
+  const s = signatoryOf(d.signatory);
   return (
     <section className="print-keep mt-10 border-t border-slate-200 pt-6">
       <p className="text-sm text-slate-700">Signed by the authorised representatives of the parties on the dates below.</p>
       <div className="mt-6 grid gap-10 sm:grid-cols-2">
         <div className="space-y-4">
           <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">For {b.name}</p>
-          <SignLine label="Name" />
-          <SignLine label="Designation" />
-          <SignLine label="Date" />
-          <SignLine label="Signature" />
+          <SignLine label="Name" value={s?.name} />
+          <SignLine label="Designation" value={s?.designation} />
+          <SignLine label="Date" value={s && d.date ? formatDate(d.date) : ""} />
+          <SignLine label="Signature" image={s?.image} />
         </div>
         <div className="space-y-4">
           <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">For {d.party?.name || "the Client"}</p>

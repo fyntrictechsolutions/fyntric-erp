@@ -1,4 +1,5 @@
 import logoColor from "@/assets/brand/logo-color.png";
+import { signatoryOf } from "@/lib/signatures";
 import type { BusinessSettings } from "@/config/settingsDefaults";
 import { monthLabel, rupeesInWords, type Payslip } from "@/lib/payroll";
 
@@ -149,9 +150,37 @@ export async function payslipPdf(slip: Payslip, business: BusinessSettings): Pro
     pdf.text(lines, M, y);
     y += lines.length * 4.5 + 4;
   }
-  pdf.setFontSize(8);
-  ink(140);
-  pdf.text("This is a computer-generated payslip and does not need a signature.", W / 2, 285, { align: "center" });
+  // Signed by (Settings → Signatures), bottom right; otherwise the usual computer-generated note.
+  const signer = signatoryOf(slip.signatory);
+  if (signer) {
+    const boxW = 60;
+    const x = W - M - boxW;
+    let sy = Math.max(y + 8, 236);
+    pdf.setFont("helvetica", "normal").setFontSize(9);
+    ink(90);
+    pdf.text(`For ${business.name}`, x + boxW / 2, sy, { align: "center" });
+    sy += 2;
+    const size = signer.image ? await imageSize(signer.image) : null;
+    if (size && signer.image) {
+      const h = Math.min(16, (boxW * size.h) / size.w);
+      const w = (h * size.w) / size.h;
+      pdf.addImage(signer.image, "PNG", x + (boxW - w) / 2, sy + 16 - h, w, h);
+    }
+    sy += 18;
+    pdf.setDrawColor(200).line(x, sy, x + boxW, sy);
+    pdf.setFont("helvetica", "bold").setFontSize(9.5);
+    ink(20);
+    pdf.text(signer.name, x + boxW / 2, sy + 5, { align: "center" });
+    if (signer.designation) {
+      pdf.setFont("helvetica", "normal").setFontSize(8.5);
+      ink(90);
+      pdf.text(signer.designation, x + boxW / 2, sy + 9.5, { align: "center" });
+    }
+  } else {
+    pdf.setFontSize(8);
+    ink(140);
+    pdf.text("This is a computer-generated payslip and does not need a signature.", W / 2, 285, { align: "center" });
+  }
   return pdf.output("blob");
 }
 

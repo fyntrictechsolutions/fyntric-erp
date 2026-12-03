@@ -7,6 +7,8 @@ import { NoAccess } from "@/components/resource/ModulePage";
 import { Button } from "@/components/ui/Button";
 import { canRead } from "@/config/roles";
 import { useRecord } from "@/hooks/useCollection";
+import { SignatoryBar } from "@/components/common/Signature";
+import { updateRecord } from "@/lib/records";
 import type { OfferLetter } from "@/lib/offerLetter";
 import { OfferLetterSheet } from "./OfferLetterSheet";
 
@@ -29,6 +31,17 @@ function OfferView({ id }: { id: string }) {
           <Printer className="size-4" /> Print / PDF
         </Button>
       </div>
+      <SignatoryBar
+        value={offer.signatory}
+        canEdit
+        save={(signatory) =>
+          updateRecord("candidates", id, {
+            "offerLetter.signatory": signatory,
+            "offerLetter.signatoryName": signatory?.name ?? offer.signatoryName,
+            "offerLetter.signatoryTitle": signatory ? signatory.designation : offer.signatoryTitle,
+          })
+        }
+      />
       <OfferLetterSheet offer={offer} email={typeof c.email === "string" ? c.email : undefined} />
     </div>
   );

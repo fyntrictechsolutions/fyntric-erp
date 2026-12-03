@@ -32,12 +32,18 @@ export function OfferLetterSheet({ offer, email }: { offer: OfferLetter; email?:
       )}
       <footer className="mt-12 grid gap-10 sm:grid-cols-2">
         <div>
-          <div className="h-12" />
+          <div className="flex h-16 items-end">
+            {offer.signatory?.image && (
+              // The signature picture saved with the letter (a small data URL).
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={offer.signatory.image} alt={`Signature of ${offer.signatoryName}`} className="max-h-16 max-w-[14rem] object-contain" />
+            )}
+          </div>
           <p className="border-t border-slate-300 pt-2 text-sm font-medium text-slate-900">{offer.signatoryName || "Authorised signatory"}</p>
-          <p className="text-sm text-slate-600">{offer.signatoryTitle}, {offer.company}</p>
+          <p className="text-sm text-slate-600">{[offer.signatoryTitle, offer.company].filter(Boolean).join(", ")}</p>
         </div>
         <div>
-          <div className="h-12" />
+          <div className="h-16" />
           <p className="border-t border-slate-300 pt-2 text-sm font-medium text-slate-900">Accepted: {offer.candidateName}</p>
           <p className="text-sm text-slate-600">Signature and date</p>
         </div>

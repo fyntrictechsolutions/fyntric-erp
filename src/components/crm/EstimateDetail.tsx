@@ -1,6 +1,7 @@
 "use client";
 
 import { Mail, MessageCircle, Pencil, Printer } from "lucide-react";
+import { SignatoryBar, SignatureBlock } from "@/components/common/Signature";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminDeleteButton } from "@/components/common/AdminDeleteButton";
@@ -147,6 +148,7 @@ function EstimateDetail({ id }: { id: string }) {
         </p>
       </div>
 
+      <SignatoryBar value={est.signatory} canEdit={canEdit} save={(signatory) => updateRecord("estimates", est.id, { signatory })} />
       <EstimateSheet est={est} lead={lead} />
 
       {editing && <RecordEditor module={estimatesModule} record={est} onClose={() => setEditing(false)} />}
@@ -299,6 +301,10 @@ function EstimateSheet({ est, lead }: { est: BaseRecord; lead: BaseRecord | null
           )}
         </section>
       )}
+
+      <div className="print-keep mt-10 flex justify-end print:mt-6">
+        <SignatureBlock signatory={est.signatory} company={b.name} />
+      </div>
     </article>
   );
 }

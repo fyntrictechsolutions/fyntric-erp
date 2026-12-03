@@ -139,6 +139,15 @@ service cloud.firestore {
       allow write: if role() == 'admin';
     }
 
+    // Saved signatures (Settings → Signatures). Whoever prepares documents picks one; admins manage them.
+    match /signatures/{id} {
+      allow read: if hasRole(['admin', 'project_manager', 'hr_manager', 'sales']);
+      allow create, update: if role() == 'admin'
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.image is string && request.resource.data.image.matches('data:image/png;base64,.*');
+      allow delete: if role() == 'admin';
+    }
+
     // HR
 
     match /employees/{id} {
@@ -456,6 +465,9 @@ service cloud.firestore {
         || (role() == 'sales' && request.resource.data.direction == 'received')
       );
       allow update: if role() == 'admin' && keepsOwner();
+      // Sales staff choose who signs a receipt for money received (nothing else).
+      allow update: if role() == 'sales' && resource.data.direction == 'received'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['signatory', 'updatedAt']);
       allow delete: if role() == 'admin';
     }
 

@@ -13,6 +13,8 @@ import { paymentsModule } from "@/config/modules/finance";
 import { canRead } from "@/config/roles";
 import { useRecord, useRecordsWhere } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
+import { updateRecord } from "@/lib/records";
+import { SignatoryBar } from "@/components/common/Signature";
 import { amountInWords } from "@/lib/amountInWords";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { joinLines, mailHref, whatsAppHref } from "@/lib/share";
@@ -53,6 +55,8 @@ function PaymentDetail({ id }: { id: string }) {
 
   const b = settings.business;
   const access = moduleAccess(paymentsModule, profile);
+  // Admins, and sales staff on money received, choose who signs the receipt.
+  const canSign = profile.role === "admin" || (profile.role === "sales" && received);
   const no = receiptNo(pay);
   const amount = Number(pay.amount) || 0;
   const docNo = String((received ? target?.invoiceNumber ?? pay.invoiceIdLabel : target?.billNumber ?? pay.billIdLabel) ?? "");
@@ -119,6 +123,7 @@ function PaymentDetail({ id }: { id: string }) {
         <p className="mb-4 text-xs text-subtle">WhatsApp and Email open with a summary filled in. To send the receipt itself, use Print / PDF, save it as a PDF and attach it.</p>
       </div>
 
+      <SignatoryBar value={pay.signatory} canEdit={canSign} save={(signatory) => updateRecord("payments", pay.id, { signatory })} />
       <Sheet className="max-w-3xl">
         <SheetHeader title={received ? "Payment Receipt" : "Payment Voucher"} meta={[["No.", no], ["Date", formatDate(pay.date)]]} />
 
@@ -192,7 +197,7 @@ function PaymentDetail({ id }: { id: string }) {
           </section>
         )}
 
-        <Signatory />
+        <Signatory signatory={pay.signatory} />
         <p className="mt-6 text-center text-xs text-slate-400">This is a computer-generated {received ? "receipt" : "voucher"}.</p>
       </Sheet>
 

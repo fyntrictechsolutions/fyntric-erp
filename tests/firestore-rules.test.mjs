@@ -793,3 +793,29 @@ describe("chat", () => {
     assert.equal(await allowed(deleteDoc(doc(users.staff.db, "pushSubs", users.staff.uid, "devices", "d1"))), true);
   });
 });
+
+describe("signatures", () => {
+  const png = "data:image/png;base64,iVBORw0KGgo=";
+  test("admins manage saved signatures; people who prepare documents read them", async () => {
+    const t = { name: "Midhun Vijay", designation: "CEO", image: png, order: 0 };
+    assert.equal(await allowed(setDoc(doc(users.admin.db, "signatures/s1"), t)), true);
+    assert.equal(await allowed(setDoc(doc(users.admin.db, "signatures/s2"), { ...t, image: "https://example.com/x.png" })), false);
+    assert.equal(await allowed(setDoc(doc(users.admin.db, "signatures/s3"), { ...t, name: "" })), false);
+    for (const r of ["sales", "hr_manager", "project_manager"]) {
+      assert.equal(await allowed(getDocs(collection(users[r].db, "signatures"))), true, r);
+      assert.equal(await allowed(setDoc(doc(users[r].db, "signatures/x"), t)), false, r);
+      assert.equal(await allowed(deleteDoc(doc(users[r].db, "signatures/s1"))), false, r);
+    }
+    for (const r of ["staff", "client", "investor"]) assert.equal(await allowed(getDocs(collection(users[r].db, "signatures"))), false, r);
+    assert.equal(await allowed(deleteDoc(doc(users.admin.db, "signatures/s1"))), true);
+  });
+  test("sales staff choose who signs a receipt for money received, and change nothing else", async () => {
+    const sales = users.sales;
+    await admin.doc("payments/pr1").set({ direction: "received", amount: 100, invoiceId: "i1", userId: sales.uid, createdAt: 1 });
+    await admin.doc("payments/pp1").set({ direction: "paid", amount: 50, userId: users.admin.uid, createdAt: 1 });
+    const signatory = { id: "s1", name: "Midhun Vijay", designation: "CEO", image: png };
+    assert.equal(await allowed(updateDoc(doc(sales.db, "payments/pr1"), { signatory, updatedAt: 2 })), true);
+    assert.equal(await allowed(updateDoc(doc(sales.db, "payments/pr1"), { amount: 1 })), false);
+    assert.equal(await allowed(updateDoc(doc(sales.db, "payments/pp1"), { signatory, updatedAt: 2 })), false);
+  });
+});

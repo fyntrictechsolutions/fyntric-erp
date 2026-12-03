@@ -39,6 +39,9 @@ import {
   type SavedStamp,
 } from "@/lib/payroll";
 import type { BaseRecord } from "@/types";
+import { SignatoryBar } from "@/components/common/Signature";
+import { updateRecord } from "@/lib/records";
+import { signatoryOf, type Signatory } from "@/lib/signatures";
 
 export function PayrollPage() {
   const profile = useProfile();
@@ -68,6 +71,15 @@ function PayrollRun() {
       .sort((a, b) => String(a.employee.fullName ?? "").localeCompare(String(b.employee.fullName ?? "")));
   }, [employees.data, slips.data]);
 
+  // Who signs this month's payslips: the one they all share, or the last one picked here.
+  const [chosen, setChosen] = useState<{ month: string; s: Signatory | null } | null>(null);
+  const shared = slips.data.length && slips.data.every((x) => signatoryOf(x.signatory)?.id === signatoryOf(slips.data[0]!.signatory)?.id) ? signatoryOf(slips.data[0]!.signatory) : null;
+  const signer = chosen && chosen.month === month ? chosen.s : shared;
+  const signAll = async (s: Signatory | null) => {
+    setChosen({ month, s });
+    await Promise.all(slips.data.map((x) => updateRecord("payroll", x.id, { signatory: s })));
+  };
+
   const paid = slips.data.filter((s) => s.status === "paid");
   const total = (k: "gross" | "totalDeductions" | "net") => round2(slips.data.reduce((t, s) => t + (Number(s[k]) || 0), 0));
 
@@ -77,7 +89,7 @@ function PayrollRun() {
     try {
       const draft = await draftPayslip(employee, month, settings);
       if (typeof draft === "string") setMessage(draft);
-      else setEditing(draft);
+      else setEditing({ ...draft, signatory: signer });
     } catch (e) {
       setMessage(friendlyError(e));
     } finally {
@@ -96,7 +108,7 @@ function PayrollRun() {
         const draft = await draftPayslip(employee, month, settings);
         if (typeof draft === "string") skipped.push(String(employee.fullName ?? "Unnamed"));
         else {
-          await savePayslip(draft, profile);
+          await savePayslip({ ...draft, signatory: signer }, profile);
           made++;
         }
       }
@@ -146,6 +158,8 @@ function PayrollRun() {
           </button>
         </p>
       )}
+
+      <SignatoryBar value={signer} canEdit save={signAll} />
 
       <Card className="overflow-hidden">
         <div className="border-b border-line px-5 py-4">

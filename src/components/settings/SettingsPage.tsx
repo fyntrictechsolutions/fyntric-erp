@@ -3,6 +3,7 @@
 import { collection, getDocs } from "firebase/firestore";
 import { Check, Download, Loader2, MailPlus, Plus, Upload, Users, X } from "lucide-react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
 import { Tabs } from "@/components/common/DetailShell";
@@ -22,13 +23,16 @@ import { db } from "@/lib/firebase";
 import { formatDate, todayISO } from "@/lib/format";
 import type { BaseRecord, UserProfile } from "@/types";
 import { saveSettings, useSettings, type Settings, type SettingsSection } from "./SettingsProvider";
+import { SignaturesTab } from "./SignaturesTab";
 
-type Tab = "business" | "team" | "lists" | "defaults" | "offer" | "data" | "app";
+type Tab = "business" | "team" | "lists" | "defaults" | "offer" | "signatures" | "data" | "app";
+const TAB_VALUES: Tab[] = ["business", "team", "lists", "defaults", "offer", "signatures", "data", "app"];
 type SaveState = "idle" | "saving" | "saved" | "error";
 
 export function SettingsPage() {
   const profile = useProfile();
-  const [tab, setTab] = useState<Tab>("business");
+  const asked = useSearchParams().get("tab") as Tab | null;
+  const [tab, setTab] = useState<Tab>(asked && TAB_VALUES.includes(asked) ? asked : "business");
   const [state, setState] = useState<SaveState>("idle");
   if (!canRead(profile.role, "settings")) return <NoAccess />;
 
@@ -42,6 +46,7 @@ export function SettingsPage() {
           { value: "lists", label: "Lists" },
           { value: "defaults", label: "Defaults" },
           { value: "offer", label: "Offer letter" },
+          { value: "signatures", label: "Signatures" },
           { value: "data", label: "Data" },
           { value: "app", label: "App" },
         ]}
@@ -54,6 +59,7 @@ export function SettingsPage() {
       {tab === "defaults" && <DefaultsTab onState={setState} />}
       {tab === "data" && <DataTab />}
       {tab === "offer" && <OfferTab onState={setState} />}
+      {tab === "signatures" && <SignaturesTab />}
       {tab === "app" && <AppTab />}
     </div>
   );
@@ -635,7 +641,7 @@ function OfferTab({ onState }: { onState: (s: SaveState) => void }) {
           <textarea id="o-terms" rows={4} className={inputClasses} value={values.terms} onChange={(e) => set("terms", e.target.value)} />
         </div>
         <div>
-          <label htmlFor="o-sname" className={labelClasses}>Signed by (name)</label>
+          <label htmlFor="o-sname" className={labelClasses}>Signed by (name, when no saved signature is picked)</label>
           <input id="o-sname" className={inputClasses} value={values.signatoryName} onChange={(e) => set("signatoryName", e.target.value)} />
         </div>
         <div>

@@ -1,6 +1,8 @@
 "use client";
 
 import { CalendarClock, CheckCircle2, FileSignature, Mail, MessageCircle, Pencil, Phone, Printer, Send, UserCheck } from "lucide-react";
+import { SignatoryPicker } from "@/components/common/Signature";
+import type { Signatory } from "@/lib/signatures";
 import Link from "next/link";
 import { useState } from "react";
 import { ShareInvite } from "@/components/admin/UsersAdmin";
@@ -457,6 +459,7 @@ function OfferEditor({ candidate: c, current, onClose }: { candidate: BaseRecord
     probationMonths: current?.probationMonths ?? settings.offer.probationMonths,
     noticePeriodDays: current?.noticePeriodDays ?? settings.offer.noticePeriodDays,
   }));
+  const [signatory, setSignatory] = useState<Signatory | null>(current?.signatory ?? null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const set = (patch: Partial<OfferInput>) => setV((x) => ({ ...x, ...patch }));
@@ -465,7 +468,7 @@ function OfferEditor({ candidate: c, current, onClose }: { candidate: BaseRecord
     e.preventDefault();
     setSaving(true);
     try {
-      const letter = buildOfferLetter(v, String(c.fullName), settings.offer, settings.business, profile.displayName, todayISO());
+      const letter = buildOfferLetter(v, String(c.fullName), settings.offer, settings.business, profile.displayName, todayISO(), signatory);
       await updateRecord("candidates", c.id, { offerLetter: letter, stage: c.stage === "hired" ? c.stage : "offered" });
       onClose();
     } catch (err) {
@@ -516,6 +519,10 @@ function OfferEditor({ candidate: c, current, onClose }: { candidate: BaseRecord
         {text("probationMonths", "Probation (months)", "number")}
         {text("noticePeriodDays", "Notice period (days)", "number")}
         <p className={cn("text-xs text-subtle sm:col-span-2")}>Monthly: {formatCurrency(Math.round((Number(v.ctc) || 0) / 12))}</p>
+        <div className="rounded-lg border border-line px-3 py-2.5 sm:col-span-2">
+          <SignatoryPicker compact value={signatory} onChange={setSignatory} />
+          {!signatory && <p className="mt-1 text-xs text-subtle">Without a saved signature, the letter shows the name from Settings → Offer letter and a blank line to sign by hand.</p>}
+        </div>
       </form>
     </Modal>
   );
