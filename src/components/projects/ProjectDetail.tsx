@@ -2,7 +2,7 @@
 
 import { collection } from "firebase/firestore";
 import { CheckSquare, FolderOpen, KanbanSquare, Pencil, Timer } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
 import { BackLink, Loading, NotFound, RecordFields, Tabs, WithRecordId } from "@/components/common/DetailShell";
 import { NoAccess } from "@/components/resource/ModulePage";
@@ -55,7 +55,13 @@ function ProjectDetail({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const seesWork = SEES_WORK.includes(role);
   const tasks = useSub<ProjectTask>(id, "tasks", seesWork);
-  const assets = useSub<ProjectAsset>(id, "assets", seesWork);
+  const teamAssets = useSub<ProjectAsset>(id, "assets", seesWork);
+  // Admin-only files and notes come from their own list, which only admins can read.
+  const adminAssets = useSub<ProjectAsset>(id, "adminAssets", seesWork && role === "admin");
+  const assets = {
+    loading: teamAssets.loading || adminAssets.loading,
+    data: useMemo(() => [...teamAssets.data, ...adminAssets.data.map((a) => ({ ...a, adminOnly: true }))], [teamAssets.data, adminAssets.data]),
+  };
   const checklist = useSub<ChecklistEntry>(id, "checklist", seesWork);
   // Hours logged: only people who see everyone's timesheets.
   const seesHours = role === "admin" || role === "project_manager";

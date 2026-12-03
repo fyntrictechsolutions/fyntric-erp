@@ -43,6 +43,19 @@ service firebase.storage {
       allow delete: if hasRole(['admin', 'project_manager']);
     }
 
+    // Admin-only project files (keys, certificates, secrets): projects/{projectId}/admin/{assetId}/{file name}.
+    match /projects/{projectId}/admin/{assetId}/{name} {
+      allow read, delete: if hasRole(['admin']);
+      allow create, update: if hasRole(['admin']) && sizeOk();
+    }
+
+    // Public copies of project files an admin made public: public/{token}/{file name}. They are opened by their
+    // download link only; Make private deletes the copy, and the link with it.
+    match /public/{token}/{name} {
+      allow read, delete: if hasRole(['admin']);
+      allow create: if hasRole(['admin']) && sizeOk();
+    }
+
     // Screenshots in case studies: documents/{docId}/{file}. Shared documents show them by their
     // download link; in the app, the sales team uploads and removes them.
     match /documents/{docId}/{name} {
