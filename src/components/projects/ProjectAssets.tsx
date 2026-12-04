@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Copy, Download, ExternalLink, FileText, Film, Globe, Image as ImageIcon, Lock, Music, NotebookPen, Pencil, Plus, ShieldCheck, ShieldOff, Trash2, Upload } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, FileText, Film, Globe, Image as ImageIcon, Loader2, Lock, Music, NotebookPen, Pencil, Plus, ShieldCheck, ShieldOff, Trash2, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
 import { useSettings } from "@/components/settings/SettingsProvider";
@@ -137,7 +137,7 @@ export function ProjectAssets({ projectId, manages, contributes, assets, loading
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {shown.map((a) => (a.kind === "note" ? <NoteCard key={a.id} note={a} projectId={projectId} onError={setError} manages={manages} canEdit={manages || (Boolean(contributes) && a.userId === profile.id)} onEdit={() => setNote(a)} onDelete={() => remove(a)} /> : <FileCard key={a.id} file={a} projectId={projectId} onError={setError} manages={manages} onOpen={() => openProjectFile(a).catch((e) => setError(friendlyError(e)))} onDownload={() => openProjectFile(a, { download: true }).catch((e) => setError(friendlyError(e)))} onDelete={() => remove(a)} />))}
+          {shown.map((a) => (a.kind === "note" ? <NoteCard key={a.id} note={a} projectId={projectId} onError={setError} manages={manages} canEdit={manages || (Boolean(contributes) && a.userId === profile.id)} onEdit={() => setNote(a)} onDelete={() => remove(a)} /> : <FileCard key={a.id} file={a} projectId={projectId} onError={setError} manages={manages} onOpen={() => openProjectFile(a).catch((e) => setError(friendlyError(e)))} onDownload={() => openProjectFile(a, { download: true })} onDelete={() => remove(a)} />))}
         </div>
       )}
 
@@ -274,8 +274,22 @@ function PublicBadge({ asset }: { asset: ProjectAsset }) {
   return asset.publicToken ? <span className="ml-1.5 rounded-full bg-emerald-500/10 px-1.5 py-0.5 align-middle text-[10px] font-semibold tracking-wide text-emerald-700 uppercase dark:text-emerald-300">Public</span> : null;
 }
 
-function FileCard({ file, projectId, onError, manages, onOpen, onDownload, onDelete }: { file: ProjectAsset; projectId: string; onError: (m: string | null) => void; manages: boolean; onOpen: () => void; onDownload: () => void; onDelete: () => void }) {
+function FileCard({ file, projectId, onError, manages, onOpen, onDownload, onDelete }: { file: ProjectAsset; projectId: string; onError: (m: string | null) => void; manages: boolean; onOpen: () => void; onDownload: () => Promise<void>; onDelete: () => void }) {
   const isImage = file.mime?.startsWith("image/");
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const download = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      await onDownload();
+    } catch (e) {
+      setDownloadError(friendlyError(e));
+    } finally {
+      setDownloading(false);
+    }
+  };
   return (
     <Card className="group flex flex-col overflow-hidden">
       <button type="button" onClick={onOpen} className="block w-full text-left" aria-label={`Open ${file.fileName || file.title}`}>
@@ -302,8 +316,8 @@ function FileCard({ file, projectId, onError, manages, onOpen, onDownload, onDel
         <button type="button" onClick={onOpen} className="rounded p-1 text-subtle hover:text-foreground" aria-label="Open" title="Open">
           <ExternalLink className="size-4" />
         </button>
-        <button type="button" onClick={onDownload} className="rounded p-1 text-subtle hover:text-foreground" aria-label={`Download ${file.fileName || file.title}`} title="Download">
-          <Download className="size-4" />
+        <button type="button" onClick={() => void download()} disabled={downloading} className="rounded p-1 text-subtle hover:text-foreground disabled:cursor-wait" aria-label={`Download ${file.fileName || file.title}`} title={downloading ? "Downloading…" : "Download"}>
+          {downloading ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
         </button>
         {manages && (
           <button type="button" onClick={onDelete} className="rounded p-1 text-subtle hover:text-red-600" aria-label={`Delete ${file.fileName}`}>
@@ -311,6 +325,11 @@ function FileCard({ file, projectId, onError, manages, onOpen, onDownload, onDel
           </button>
         )}
       </div>
+      {downloadError && (
+        <p className="mx-3 mb-3 rounded-md bg-red-500/10 px-2 py-1.5 text-xs text-red-700 dark:text-red-300" role="alert">
+          {downloadError}
+        </p>
+      )}
     </Card>
   );
 }
