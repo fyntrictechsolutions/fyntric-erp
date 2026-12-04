@@ -24,6 +24,7 @@ import { formatDate, todayISO } from "@/lib/format";
 import { discountsOf, groupedTotals } from "@/lib/lineItems";
 import { deleteDocument, highlightsFrom, KINDS, PROFILE_ID, removeSignedCopy, reviseProposal, saveDoc, shareDoc, statusLabel, statusTone, uploadImage, uploadSignedCopy, DEFAULT_COST_BLOCKS, type CostBlock, type DocImage, type Fact, type Milestone, type SalesDoc, type Section, type SignedFile } from "@/lib/salesDocs";
 import { DocumentSheet } from "./DocumentSheet";
+import type { Signatory } from "@/lib/signatures";
 import { SignatoryPicker } from "@/components/common/Signature";
 
 /** Documents with a signature block for the company. */
@@ -325,6 +326,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
   const [discountType, setDiscountType] = useState<"amount" | "percent">(d.discountType ?? "amount");
   const [discountValue, setDiscountValue] = useState(d.discountValue ? String(d.discountValue) : "");
   const [discountNote, setDiscountNote] = useState(d.discountNote ?? "");
+  const [signatory, setSignatory] = useState<Signatory | null>(d.signatory ?? null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -348,6 +350,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
     try {
       const patch: Partial<SalesDoc> = { title: title.trim() || d.title, sections: sections.filter((s) => s.heading.trim() || s.body.trim()) };
       if (deal) Object.assign(patch, { date: date || null, party });
+      if (deal && SIGNED_KINDS.includes(d.kind)) patch.signatory = signatory;
       if (d.kind === "case_study") Object.assign(patch, { summary: summary.trim(), services, images });
       if (d.kind === "proposal") {
         Object.assign(patch, {
@@ -651,6 +654,13 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
           <Plus className="size-4" /> {questions ? "Add question" : "Add section"}
         </Button>
       </div>
+
+      {deal && SIGNED_KINDS.includes(d.kind) && (
+        <div className="rounded-xl border border-line px-4 py-3">
+          <SignatoryPicker value={signatory} onChange={setSignatory} />
+          <p className="mt-1 text-xs text-muted">Fills in the signature, name and designation on the company&apos;s side of the signing section.</p>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
         {onDelete && (
