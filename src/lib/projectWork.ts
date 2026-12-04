@@ -216,6 +216,36 @@ const VIEWABLE = /^(image|video|audio|text)\/|^application\/pdf$/;
  * in-browser copy. The address is a blob: link that only works in this browser session, so there is no
  * link that could be copied and opened by someone else.
  */
+/**
+ * Saves a file to the device. The link is added to the page before it's clicked (some browsers ignore a
+ * click on a detached link) and typed as a plain download so the browser saves it rather than showing it.
+ * On an iPhone or iPad Home Screen app, where such links do nothing, the share sheet offers "Save to Files".
+ */
+export async function saveBlob(blob: Blob, name: string): Promise<void> {
+  const file = new File([blob], name, { type: "application/octet-stream" });
+  const nav = navigator as Navigator & { standalone?: boolean };
+  if (nav.standalone && nav.canShare?.({ files: [file] })) {
+    try {
+      await nav.share({ files: [file], title: name });
+      return;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+    }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.rel = "noopener";
+  a.style.display = "none";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => {
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, 60_000);
+}
+
 export async function openProjectFile(asset: ProjectAsset, options: { download?: boolean } = {}): Promise<void> {
   if (!asset.path) throw new Error("This file has no stored copy.");
   const name = asset.fileName || asset.title || "file";
@@ -224,15 +254,11 @@ export async function openProjectFile(asset: ProjectAsset, options: { download?:
   const tab = viewable ? window.open("", "_blank") : null;
   try {
     const blob = await projectFileBlob(asset.path);
-    const url = URL.createObjectURL(asset.mime ? new Blob([blob], { type: asset.mime }) : blob);
-    if (tab) tab.location.href = url;
-    else {
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = name;
-      a.click();
-    }
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (tab) {
+      const url = URL.createObjectURL(asset.mime ? new Blob([blob], { type: asset.mime }) : blob);
+      tab.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } else await saveBlob(blob, name);
   } catch (e) {
     tab?.close();
     throw new Error((e as { code?: string }).code === "storage/unauthorized" ? "You don't have access to this file." : `Couldn't open ${name}.`);
