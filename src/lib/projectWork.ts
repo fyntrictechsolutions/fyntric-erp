@@ -206,7 +206,16 @@ export const byOrder = <T extends { order?: number; createdAt?: unknown }>(a: T,
 
 /** Fetches a project file as the signed-in user. Storage rules check their access on every fetch. */
 export async function projectFileBlob(path: string): Promise<Blob> {
-  return getBlob(ref(storage(), path));
+  // When Storage won't let this site read files (its CORS setting), the SDK keeps retrying for minutes. Give up sooner and say why.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(Object.assign(new Error("timeout"), { code: "storage/timeout" })), 20_000);
+  });
+  try {
+    return await Promise.race([getBlob(ref(storage(), path)), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const VIEWABLE = /^(image|video|audio|text)\/|^application\/pdf$/;
@@ -261,7 +270,14 @@ export async function openProjectFile(asset: ProjectAsset, options: { download?:
     } else await saveBlob(blob, name);
   } catch (e) {
     tab?.close();
-    throw new Error((e as { code?: string }).code === "storage/unauthorized" ? "You don't have access to this file." : `Couldn't open ${name}.`);
+    const code = (e as { code?: string }).code;
+    throw new Error(
+      code === "storage/unauthorized"
+        ? "You don't have access to this file."
+        : code === "storage/timeout"
+          ? `Couldn't fetch ${name}. File storage isn't allowing this web address to read files (its CORS setting). An admin can fix it: see the README, "Let the browser read files back".`
+          : `Couldn't open ${name}.`,
+    );
   }
 }
 
