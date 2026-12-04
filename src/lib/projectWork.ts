@@ -216,10 +216,10 @@ const VIEWABLE = /^(image|video|audio|text)\/|^application\/pdf$/;
  * in-browser copy. The address is a blob: link that only works in this browser session, so there is no
  * link that could be copied and opened by someone else.
  */
-export async function openProjectFile(asset: ProjectAsset): Promise<void> {
+export async function openProjectFile(asset: ProjectAsset, options: { download?: boolean } = {}): Promise<void> {
   if (!asset.path) throw new Error("This file has no stored copy.");
   const name = asset.fileName || asset.title || "file";
-  const viewable = VIEWABLE.test(asset.mime ?? "");
+  const viewable = !options.download && VIEWABLE.test(asset.mime ?? "");
   // Open the tab straight away (inside the click) so pop-up blockers allow it, then fill it once the file arrives.
   const tab = viewable ? window.open("", "_blank") : null;
   try {
