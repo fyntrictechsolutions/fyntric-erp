@@ -117,11 +117,11 @@ Sales > Gallery keeps photos, PDFs, videos and audio in Firebase Storage, which 
 4. Let the browser read files back, needed for downloads and for making a public file private. In the Google Cloud console, open Cloud Shell (the `>_` button) and run, with your bucket name:
 
    ```sh
-   echo '[{"origin":["https://fyntric-erp.vercel.app"],"method":["GET"],"maxAgeSeconds":3600}]' > cors.json
+   echo '[{"origin":["*"],"method":["GET"],"maxAgeSeconds":3600}]' > cors.json
    gcloud storage buckets update gs://fyntric-erp.firebasestorage.app --cors-file=cors.json
    ```
 
-   Add your custom domain to `origin` too if you use one.
+   `"*"` lets the app read files from any address it's opened at (the Vercel URL, preview links, a custom domain, the installed app). It's safe: private files still need the signed-in person's Firebase token, and Storage rules check it on every read. Until this is set, opening or downloading a file fails with a message about CORS.
 
 Thumbnails are made in the browser while uploading (a resized photo, a video frame, the first page of a PDF, a waveform for audio) and stored next to each file, so the grid stays light. Each file is either **public** (its link can be shared with clients) or **private** (only shown inside the app). Making a public file private moves it, so the link already shared stops working. Limits per file: 25 MB for images, PDFs and documents, 200 MB for video and audio (also enforced by `storage.rules`).
 
