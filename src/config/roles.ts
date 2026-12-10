@@ -243,13 +243,61 @@ export const MODULE_LABELS: Record<ModuleKey, string> = {
   logs: "Activity log",
 };
 
-export function permissionFor(role: UserRole | undefined, module: ModuleKey): ModulePermission {
-  if (!role || role === "pending") return NONE;
-  return PERMISSIONS[module][role] ?? NONE;
+/**
+ * Roles a person can be given on top of their main role ("Also acts as"), e.g. a project manager who
+ * also runs HR. Only these, and only for someone whose main role is one of them or admin: never Admin,
+ * Client, Investor or Viewer. Mirrors hasRole() in firestore.rules and storage.rules.
+ */
+export const EXTRA_ROLE_CHOICES: Role[] = ["project_manager", "hr_manager", "sales", "staff"];
+
+/** Someone whose role matters: a role name, or a profile with a main role and any extra roles. */
+export type RoleHolder = UserRole | { role: UserRole; extraRoles?: readonly string[] | null } | null | undefined;
+
+/** All the roles a person acts in: their main role first, then their extra roles. */
+export function rolesOf(who: RoleHolder): Role[] {
+  if (!who) return [];
+  const main = typeof who === "string" ? who : who.role;
+  if (!main || main === "pending") return [];
+  const extras = typeof who === "string" || !EXTRA_ROLE_CHOICES.includes(main) ? [] : (who.extraRoles ?? []);
+  return [main, ...extras.filter((r): r is Role => EXTRA_ROLE_CHOICES.includes(r as Role) && r !== main)];
 }
 
-export function canRead(role: UserRole | undefined, module: ModuleKey): boolean {
-  return permissionFor(role, module).read !== "none";
+/** True when the person acts in any of these roles (main or extra). */
+export function hasRole(who: RoleHolder, ...roles: Role[]): boolean {
+  return rolesOf(who).some((r) => roles.includes(r));
+}
+
+const READ_RANK: Record<ReadScope, number> = { none: 0, client: 1, own: 2, team: 3, all: 4 };
+const CHANGE_RANK = { none: 0, own: 1, all: 2 } as const;
+
+/** What a person may do in a module. With extra roles, each part is the widest any of their roles gives. */
+export function permissionFor(who: RoleHolder, module: ModuleKey): ModulePermission {
+  const perms = rolesOf(who).map((r) => PERMISSIONS[module][r] ?? NONE);
+  if (perms.length <= 1) return perms[0] ?? NONE;
+  return perms.reduce((a, b) => ({
+    read: READ_RANK[b.read] > READ_RANK[a.read] ? b.read : a.read,
+    create: a.create || b.create,
+    update: CHANGE_RANK[b.update] > CHANGE_RANK[a.update] ? b.update : a.update,
+    delete: CHANGE_RANK[b.delete] > CHANGE_RANK[a.delete] ? b.delete : a.delete,
+  }));
+}
+
+export function canRead(who: RoleHolder, module: ModuleKey): boolean {
+  return permissionFor(who, module).read !== "none";
+}
+
+/** A field marked hiddenFor some roles stays hidden only if it's hidden for every role the person acts in. */
+export function hiddenForWho(hiddenFor: readonly Role[] | undefined, who: RoleHolder): boolean {
+  if (!hiddenFor?.length) return false;
+  const roles = rolesOf(who);
+  return roles.length > 0 && roles.every((r) => hiddenFor.includes(r));
+}
+
+/** "Project Manager", or "Project Manager · also HR Manager" for someone with extra roles. */
+export function rolesLabel(who: RoleHolder): string {
+  const [main, ...extras] = rolesOf(who);
+  if (!main) return ROLE_LABELS[(typeof who === "string" ? who : who?.role) ?? "pending"] ?? "";
+  return extras.length ? `${ROLE_LABELS[main]} · also ${extras.map((r) => ROLE_LABELS[r]).join(", ")}` : ROLE_LABELS[main];
 }
 
 /** One-word summary of a permission for the role matrix. */

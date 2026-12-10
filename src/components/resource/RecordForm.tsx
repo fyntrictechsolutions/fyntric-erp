@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useSettings, type Settings } from "@/components/settings/SettingsProvider";
 import { inputClasses, labelClasses } from "@/components/ui/fieldStyles";
 import type { FieldDefinition, FormContext, ModuleDefinition, SelectOption } from "@/config/modules";
-import type { Role } from "@/config/roles";
+import { hiddenForWho, type RoleHolder } from "@/config/roles";
 import { cn } from "@/lib/cn";
 import { asList } from "@/lib/format";
 import type { BaseRecord } from "@/types";
@@ -62,14 +62,14 @@ export function toStoredValues(module: ModuleDefinition, values: Values, ctx: Fo
 }
 
 /** Fields this person sees in the form for these values. */
-export function visibleFields(module: ModuleDefinition, values: Values, role: Role, isManager: boolean, isEditing = false) {
+export function visibleFields(module: ModuleDefinition, values: Values, role: RoleHolder, isManager: boolean, isEditing = false) {
   return module.fields.filter(
     (f) =>
       !f.computed &&
       !(f.createOnly && isEditing) &&
       !f.hidden &&
       !(f.managerOnly && !isManager) &&
-      !f.hiddenFor?.includes(role) &&
+      !hiddenForWho(f.hiddenFor, role) &&
       (!f.showWhen || f.showWhen(values)),
   );
 }
@@ -80,7 +80,7 @@ interface RecordFormProps {
   values: Values;
   onChange: (values: Values) => void;
   onSubmit: () => void;
-  role: Role;
+  role: RoleHolder;
   isManager: boolean;
   isEditing: boolean;
 }

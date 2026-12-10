@@ -42,8 +42,8 @@ export function ExitTab({ employee }: { employee: BaseRecord }) {
   const exit = isCoolingOff(stored) ? null : stored;
   const [form, setForm] = useState<"record" | "process" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const canEdit = permissionFor(profile.role, "exits").update === "all";
-  const canEditEmployee = permissionFor(profile.role, "employees").update === "all";
+  const canEdit = permissionFor(profile, "exits").update === "all";
+  const canEditEmployee = permissionFor(profile, "employees").update === "all";
 
   if (loading) return <Loading />;
 
@@ -303,7 +303,7 @@ function ProcessForm({ employee, exit, onClose }: { employee: BaseRecord; exit: 
         updatedAt: Date.now(),
       });
       // Only admins edit employee records; for HR the status stays as it is.
-      if (permissionFor(profile.role, "employees").update === "all" && employee.status === "active") {
+      if (permissionFor(profile, "employees").update === "all" && employee.status === "active") {
         await updateRecord("employees", employee.id, { status: "notice", exitDate: lastDay });
       }
       onClose();

@@ -117,9 +117,9 @@ export function DealDocuments({ ctx, services = [], intro = false, kinds = DEAL_
   const profile = useProfile();
   const settings = useSettings();
   const router = useRouter();
-  const allowed = canRead(profile.role, "documents");
-  const seesEstimates = canRead(profile.role, "estimates");
-  const seesInvoices = canRead(profile.role, "invoices");
+  const allowed = canRead(profile, "documents");
+  const seesEstimates = canRead(profile, "estimates");
+  const seesInvoices = canRead(profile, "invoices");
   const byLead = useDocsWhere("leadId", allowed ? ctx.leadId : null);
   const byClient = useDocsWhere("clientId", allowed ? ctx.clientId : null);
   const byProject = useDocsWhere("projectId", allowed ? ctx.projectId : null);

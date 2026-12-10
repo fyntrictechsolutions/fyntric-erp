@@ -19,7 +19,7 @@ import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Spinner } from "@/components/ui/Spinner";
 import type { FieldDefinition } from "@/config/modules";
-import { canRead, MODULE_LABELS, PERMISSIONS, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES, describePermission, type ModuleKey, type Role, type UserRole } from "@/config/roles";
+import { canRead, EXTRA_ROLE_CHOICES, MODULE_LABELS, PERMISSIONS, ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES, describePermission, rolesOf, type ModuleKey, type Role, type UserRole } from "@/config/roles";
 import { Tabs } from "@/components/common/DetailShell";
 import { useSettings } from "@/components/settings/SettingsProvider";
 import { createInvite, deleteInvite, employeeLinkOnApproval, inviteMessage, isEmployeeRole, type Invite } from "@/lib/team";
@@ -49,7 +49,7 @@ type UsersTab = "members" | "invites" | "roles";
 /** Admin screen: everyone who has signed up, with their role and links to client / employee records. */
 export function UsersAdmin() {
   const profile = useProfile();
-  const allowed = canRead(profile.role, "users");
+  const allowed = canRead(profile, "users");
   const { data, loading, error } = useLiveQuery<BaseRecord & UserProfile>(() => (allowed ? collection(db(), "users") : null), `users:${allowed}`);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<UserProfile | null>(null);
@@ -129,6 +129,9 @@ export function UsersAdmin() {
                   {u.clientIdLabel && <span>Client: {u.clientIdLabel}</span>}
                   {!u.active && <Badge tone="red">Disabled</Badge>}
                   <Badge tone={ROLE_TONES[u.role]}>{ROLE_LABELS[u.role]}</Badge>
+                  {rolesOf(u).slice(1).map((r) => (
+                    <Badge key={r} tone="neutral">Also {ROLE_LABELS[r]}</Badge>
+                  ))}
                   <span className="hidden md:inline">Joined {formatDate(u.createdAt)}</span>
                 </div>
                 <Button size="sm" variant={u.role === "pending" ? "primary" : "ghost"} onClick={() => setEditing(u)} aria-label={`Edit ${u.displayName}`}>
@@ -151,6 +154,10 @@ export function UsersAdmin() {
 function EditUser({ user, isSelf, onClose }: { user: UserProfile; isSelf: boolean; onClose: () => void }) {
   const admin = useProfile();
   const [role, setRole] = useState<UserRole>(user.role);
+  const [extraRoles, setExtraRoles] = useState<Role[]>(() => rolesOf(user).slice(1));
+  // Extra roles go only with a team role (not admin, client, investor, viewer or pending), and never repeat the main one.
+  const takesExtras = (EXTRA_ROLE_CHOICES as UserRole[]).includes(role);
+  const savedExtras = takesExtras ? extraRoles.filter((r) => r !== role) : [];
   const [displayName, setDisplayName] = useState(user.displayName);
   const [active, setActive] = useState(user.active);
   const [clientId, setClientId] = useState(user.clientId ?? "");
@@ -172,6 +179,7 @@ function EditUser({ user, isSelf, onClose }: { user: UserProfile; isSelf: boolea
       }
       await loggedUpdate(doc(db(), "users", user.id), {
         role,
+        extraRoles: savedExtras,
         displayName,
         active,
         clientId: role === "client" ? clientId || null : null,
@@ -216,6 +224,27 @@ function EditUser({ user, isSelf, onClose }: { user: UserProfile; isSelf: boolea
           {role !== "pending" && <p className="mt-1 text-xs text-muted">{ROLE_DESCRIPTIONS[role]}</p>}
           {isSelf && <p className="mt-1 text-xs text-subtle">You can&apos;t change your own role, so the company is never left without an admin.</p>}
         </div>
+        {takesExtras && (
+          <fieldset>
+            <legend className={labelClasses}>Also acts as</legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
+              {EXTRA_ROLE_CHOICES.filter((r) => r !== role).map((r) => (
+                <label key={r} className="flex items-center gap-2 text-sm text-foreground">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-brand-600"
+                    checked={extraRoles.includes(r)}
+                    onChange={(e) => setExtraRoles((cur) => (e.target.checked ? [...cur.filter((x) => x !== r), r] : cur.filter((x) => x !== r)))}
+                  />
+                  {ROLE_LABELS[r]}
+                </label>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-subtle">
+              For someone who covers another department too, e.g. a project manager who also runs HR. They get everything each of their roles allows. Their main role stays their title.
+            </p>
+          </fieldset>
+        )}
         {role === "client" && (
           <div>
             <label htmlFor="u-client" className={labelClasses}>Client company</label>

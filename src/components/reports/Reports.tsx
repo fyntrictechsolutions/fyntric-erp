@@ -66,7 +66,7 @@ interface Data {
 
 export function Reports() {
   const profile = useProfile();
-  const allowed = canRead(profile.role, "reports");
+  const allowed = canRead(profile, "reports");
   const invoices = useModuleRecords("invoices", profile);
   const purchases = useModuleRecords("purchases", profile);
   const expenses = useModuleRecords("expenses", profile);
@@ -90,7 +90,7 @@ export function Reports() {
     leads: leads.data,
     projects: projects.data,
     timesheets: timesheets.data,
-    can: (m) => canRead(profile.role, m),
+    can: (m) => canRead(profile, m),
   };
 
   return (

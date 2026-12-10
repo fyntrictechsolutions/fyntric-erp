@@ -50,7 +50,7 @@ export function SalaryTab({ employee }: { employee: BaseRecord }) {
   const profile = useProfile();
   const { data, loading } = useRecord<SalaryDoc>("salaries", employee.id);
   const [mode, setMode] = useState<"set" | "revise" | null>(null);
-  const canEdit = permissionFor(profile.role, "salaries").update === "all";
+  const canEdit = permissionFor(profile, "salaries").update === "all";
 
   if (loading) return <Loading />;
   const current = data?.current;

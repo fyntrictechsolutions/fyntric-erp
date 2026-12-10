@@ -8,7 +8,7 @@ import { useSettings } from "@/components/settings/SettingsProvider";
 import { Card } from "@/components/ui/Card";
 import { inputClasses } from "@/components/ui/fieldStyles";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { canRead, INTERNAL_ROLES, ROLE_LABELS, type ModuleKey, type Role } from "@/config/roles";
+import { canRead, hasRole, INTERNAL_ROLES, rolesLabel, type ModuleKey, type Role } from "@/config/roles";
 import { cn } from "@/lib/cn";
 import { whatsAppHref } from "@/lib/share";
 
@@ -313,14 +313,13 @@ export function HelpPage() {
   const profile = useProfile();
   const { business } = useSettings();
   const [term, setTerm] = useState("");
-  const role = profile.role as Role;
   const q = term.trim().toLowerCase();
   const sections = GUIDE.map((s) => ({
     ...s,
     topics: s.topics.filter(
       (t) =>
-        (!t.module || canRead(role, t.module)) &&
-        (!t.roles || t.roles.includes(role)) &&
+        (!t.module || canRead(profile, t.module)) &&
+        (!t.roles || hasRole(profile, ...t.roles)) &&
         (!q || t.title.toLowerCase().includes(q) || t.steps.some((x) => x.toLowerCase().includes(q))),
     ),
   })).filter((s) => s.topics.length);
@@ -328,7 +327,7 @@ export function HelpPage() {
 
   return (
     <div className="animate-fade-up">
-      <PageHeader title="Help & support" description={`How to use the app as ${ROLE_LABELS[profile.role]}, and how to reach us when you're stuck.`} />
+      <PageHeader title="Help & support" description={`How to use the app as ${rolesLabel(profile)}, and how to reach us when you're stuck.`} />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         {business.supportPhone && (

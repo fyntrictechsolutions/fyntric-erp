@@ -29,7 +29,7 @@ import type { BaseRecord } from "@/types";
 
 export function EmployeeDetailPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "employees")) return <NoAccess />;
+  if (!canRead(profile, "employees")) return <NoAccess />;
   return <WithRecordId>{(id) => <EmployeeDetail id={id} />}</WithRecordId>;
 }
 
@@ -39,7 +39,7 @@ function EmployeeDetail({ id }: { id: string }) {
   const profile = useProfile();
   const { data: employee, loading } = useRecord("employees", id);
   const params = useSearchParams();
-  const [tab, setTab] = useState<Tab>(() => (params.get("tab") === "exit" && canRead(profile.role, "exits") ? "exit" : "details"));
+  const [tab, setTab] = useState<Tab>(() => (params.get("tab") === "exit" && canRead(profile, "exits") ? "exit" : "details"));
   const [editing, setEditing] = useState(false);
 
   if (loading) return <Loading />;
@@ -70,8 +70,8 @@ function EmployeeDetail({ id }: { id: string }) {
         tabs={[
           { value: "details", label: "Basic details" },
           { value: "attendance", label: "Attendance" },
-          ...(canRead(profile.role, "salaries") ? [{ value: "salary" as const, label: "Salary structure" }] : []),
-          ...(canRead(profile.role, "exits") ? [{ value: "exit" as const, label: "Resignation" }] : []),
+          ...(canRead(profile, "salaries") ? [{ value: "salary" as const, label: "Salary structure" }] : []),
+          ...(canRead(profile, "exits") ? [{ value: "exit" as const, label: "Resignation" }] : []),
         ]}
         value={tab}
         onChange={setTab}
@@ -232,7 +232,7 @@ function AttendanceTab({ employee }: { employee: BaseRecord }) {
         {attAccess.isManager && <p className="mt-4 text-xs text-subtle">Tap a day with a check-in to correct it.</p>}
       </Card>
 
-      {canRead(profile.role, "leave") && (
+      {canRead(profile, "leave") && (
         <Card className="overflow-hidden">
           <h2 className="border-b border-line px-5 py-4 font-display text-base font-semibold text-foreground">Leave requests in {year}</h2>
           {yearLeave.length === 0 ? (

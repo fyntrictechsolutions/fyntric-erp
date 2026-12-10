@@ -50,7 +50,7 @@ type Editing = { kind: Kind; record: InvestmentRecord | WithdrawalRecord | null 
 export function Investments() {
   const profile = useProfile();
   const isAdmin = profile.role === "admin";
-  const allowed = canRead(profile.role, "investments");
+  const allowed = canRead(profile, "investments");
   const inv = useModuleRecords<InvestmentRecord>("investments", profile);
   const wd = useModuleRecords<WithdrawalRecord>("withdrawals", profile);
   // Admins see who each investor ID belongs to.

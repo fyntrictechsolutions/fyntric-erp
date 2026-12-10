@@ -34,7 +34,7 @@ import { ShareDialog, useCaseStudies } from "./ShareDialog";
 
 export function DocumentViewPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "documents")) return <NoAccess />;
+  if (!canRead(profile, "documents")) return <NoAccess />;
   return <WithRecordId>{(id) => <DocumentView id={id} />}</WithRecordId>;
 }
 

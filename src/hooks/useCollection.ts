@@ -47,12 +47,12 @@ export function useLiveQuery<T extends BaseRecord = BaseRecord>(
 
 /** Live records of a module that the signed-in user is allowed to see (empty if none). */
 export function useModuleRecords<T extends BaseRecord = BaseRecord>(module: ModuleKey, profile: UserProfile, ownOnly = false) {
-  const allowed = canRead(profile.role, module);
+  const allowed = canRead(profile, module);
   return {
     allowed,
     ...useLiveQuery<T>(
       () => (allowed ? scopedQuery(module, profile, ownOnly) : null),
-      `${module}:${profile.id}:${profile.role}:${profile.clientId ?? ""}:${ownOnly}`,
+      `${module}:${profile.id}:${profile.role}:${(profile.extraRoles ?? []).join(",")}:${profile.clientId ?? ""}:${ownOnly}`,
     ),
   };
 }

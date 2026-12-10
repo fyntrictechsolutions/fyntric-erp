@@ -45,8 +45,8 @@ import { signatoryOf, type Signatory } from "@/lib/signatures";
 
 export function PayrollPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "payroll")) return <NoAccess />;
-  return permissionFor(profile.role, "payroll").read === "all" ? <PayrollRun /> : <MyPayslips />;
+  if (!canRead(profile, "payroll")) return <NoAccess />;
+  return permissionFor(profile, "payroll").read === "all" ? <PayrollRun /> : <MyPayslips />;
 }
 
 export const STATUS = { draft: { label: "Draft", tone: "amber" as const }, paid: { label: "Paid", tone: "green" as const } };

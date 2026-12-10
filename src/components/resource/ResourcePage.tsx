@@ -13,7 +13,7 @@ import { inputClasses } from "@/components/ui/fieldStyles";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Spinner } from "@/components/ui/Spinner";
 import type { FieldDefinition, ModuleDefinition, RecordAction } from "@/config/modules";
-import type { Role } from "@/config/roles";
+import { hiddenForWho } from "@/config/roles";
 import { useModuleRecords } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { cn } from "@/lib/cn";
@@ -45,7 +45,6 @@ export function ResourcePage({ module, intro, title, headerActions }: ResourcePa
   const profile = useProfile();
   const settings = useSettings();
   const router = useRouter();
-  const role = profile.role as Role;
   const access = moduleAccess(module, profile);
   const { data, loading, error } = useModuleRecords(module.key, profile, module.ownRecordsOnly);
   const opens = useRecentOpens(profile.id, module.sortByLastOpened ? module.key : undefined);
@@ -53,9 +52,9 @@ export function ResourcePage({ module, intro, title, headerActions }: ResourcePa
   const sortChoices = useMemo(
     () => (module.sorts ?? []).filter((o) => {
       const f = module.fields.find((x) => x.name === o.field);
-      return f && !f.hiddenFor?.includes(role);
+      return f && !hiddenForWho(f.hiddenFor, profile);
     }),
-    [module.sorts, module.fields, role],
+    [module.sorts, module.fields, profile],
   );
   const sortStore = `sort:${module.key}`;
   const [sortBy, setSortByState] = useState("");
@@ -108,7 +107,7 @@ export function ResourcePage({ module, intro, title, headerActions }: ResourcePa
   const columns = module.columns
     .map((c): Column | null => {
       const group = typeof c === "string" ? { label: "", fields: [c] } : c;
-      const fields = group.fields.map((n) => module.fields.find((f) => f.name === n)).filter((f): f is FieldDefinition => Boolean(f) && !f!.hiddenFor?.includes(role));
+      const fields = group.fields.map((n) => module.fields.find((f) => f.name === n)).filter((f): f is FieldDefinition => Boolean(f) && !hiddenForWho(f!.hiddenFor, profile));
       return fields.length ? { key: group.fields.join("+"), label: group.label || fields[0].label, fields, prefixes: typeof c === "string" ? undefined : c.prefixes } : null;
     })
     .filter((c): c is Column => c !== null);

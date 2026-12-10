@@ -6,7 +6,7 @@ import type { ModuleDefinition } from "@/config/modules";
 export function moduleAccess(module: ModuleDefinition | ModuleKey, profile: UserProfile) {
   const key = typeof module === "string" ? module : module.key;
   const def = typeof module === "string" ? undefined : module;
-  const perm = permissionFor(profile.role, key);
+  const perm = permissionFor(profile, key);
   const isOwner = (r: BaseRecord) => r.userId === profile.id;
   const ownerMayChange = (r: BaseRecord) =>
     !def?.managersEditOnly && isOwner(r) && (def?.ownerEditableWhen ? def.ownerEditableWhen(r) : true);

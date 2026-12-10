@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import nodemailer from "nodemailer";
+import { hasRole, type UserRole } from "@/config/roles";
 
 const JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
 const MAX_PDF_BYTES = 3 * 1024 * 1024;
@@ -39,8 +40,10 @@ export async function POST(req: Request) {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
-  const role = res.ok ? ((await res.json()) as { fields?: { role?: { stringValue?: string } } }).fields?.role?.stringValue : undefined;
-  if (role !== "admin" && role !== "hr_manager") return fail(403, "Only admins and HR managers can email payslips.");
+  type UserDoc = { fields?: { role?: { stringValue?: string }; extraRoles?: { arrayValue?: { values?: { stringValue?: string }[] } } } };
+  const user = res.ok ? ((await res.json()) as UserDoc).fields : undefined;
+  const who = user?.role?.stringValue ? { role: user.role.stringValue as UserRole, extraRoles: (user.extraRoles?.arrayValue?.values ?? []).map((v) => String(v.stringValue)) } : null;
+  if (!hasRole(who, "admin", "hr_manager")) return fail(403, "Only admins and HR managers can email payslips.");
 
   const body = (await req.json().catch(() => ({}))) as Body;
   const to = String(body.to ?? "").trim();

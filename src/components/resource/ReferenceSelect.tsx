@@ -5,7 +5,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { inputClasses } from "@/components/ui/fieldStyles";
 import type { FieldDefinition } from "@/config/modules";
 import { collection, query, where } from "firebase/firestore";
-import { canRead, INTERNAL_ROLES, type ModuleKey } from "@/config/roles";
+import { canRead, hasRole, INTERNAL_ROLES, type ModuleKey, type Role } from "@/config/roles";
 import { useLiveQuery } from "@/hooks/useCollection";
 import { cn } from "@/lib/cn";
 import { db } from "@/lib/firebase";
@@ -13,7 +13,7 @@ import { scopedQuery } from "@/lib/records";
 import type { BaseRecord } from "@/types";
 
 /** Roles that can be picked as a project manager. */
-export const MANAGER_ROLES = ["admin", "project_manager"];
+export const MANAGER_ROLES: Role[] = ["admin", "project_manager"];
 
 /** The records a reference field can pick from, as sorted options. */
 function useReferenceOptions(field: FieldDefinition) {
@@ -24,8 +24,8 @@ function useReferenceOptions(field: FieldDefinition) {
   // Team members come from user accounts, which only admins may list; everyone else sees just themselves.
   const listsTeam = team && profile?.role === "admin";
   // Admins and project managers may list the accounts that can manage a project.
-  const listsManagers = managers && MANAGER_ROLES.includes(String(profile?.role));
-  const allowed = profile ? (team ? listsTeam : managers ? listsManagers : canRead(profile.role, ref.module as ModuleKey)) : false;
+  const listsManagers = managers && hasRole(profile, ...MANAGER_ROLES);
+  const allowed = profile ? (team ? listsTeam : managers ? listsManagers : canRead(profile, ref.module as ModuleKey)) : false;
   const { data, loading } = useLiveQuery(
     () => {
       if (!profile || !allowed) return null;

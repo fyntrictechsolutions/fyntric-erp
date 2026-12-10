@@ -9,7 +9,7 @@ import { FieldValue } from "@/components/resource/FieldValue";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { MODULES } from "@/config/modules";
-import { permissionFor, ROLE_LABELS } from "@/config/roles";
+import { hasRole, permissionFor, rolesLabel } from "@/config/roles";
 import { useLiveQuery, useModuleRecords } from "@/hooks/useCollection";
 import { db } from "@/lib/firebase";
 import { formatCurrency, formatDate, monthOf, todayISO } from "@/lib/format";
@@ -40,12 +40,12 @@ export function Dashboard() {
   const employees = useModuleRecords("employees", profile);
   const attendance = useModuleRecords("attendance", profile);
   // Only HR and admins review leave; everyone else sees their own requests here.
-  const reviewsLeave = ["admin", "hr_manager"].includes(profile.role);
+  const reviewsLeave = hasRole(profile, "admin", "hr_manager");
   const leave = useModuleRecords("leave", profile, !reviewsLeave);
   const leads = useModuleRecords("leads", profile);
   const projects = useModuleRecords("projects", profile);
   // Other Staff only get the projects whose team they're in.
-  const teamOnly = permissionFor(profile.role, "projects").read === "team";
+  const teamOnly = permissionFor(profile, "projects").read === "team";
   const timesheets = useModuleRecords("timesheets", profile);
   const invoices = useModuleRecords("invoices", profile);
   const expenses = useModuleRecords("expenses", profile);
@@ -77,11 +77,11 @@ export function Dashboard() {
     <div className="animate-fade-up">
       <PageHeader
         title={`${greeting}, ${profile.displayName.split(" ")[0]}`}
-        description={`${ROLE_LABELS[profile.role]} · ${formatDate(today)}`}
+        description={`${rolesLabel(profile)} · ${formatDate(today)}`}
       />
 
       {reviewsLeave && <NewResignations />}
-      {permissionFor(profile.role, "recurring").update !== "none" && <DueForBilling />}
+      {permissionFor(profile, "recurring").update !== "none" && <DueForBilling />}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {projects.allowed && (

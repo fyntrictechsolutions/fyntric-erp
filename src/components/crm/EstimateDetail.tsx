@@ -28,7 +28,7 @@ import type { BaseRecord } from "@/types";
 
 export function EstimateDetailPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "estimates")) return <NoAccess />;
+  if (!canRead(profile, "estimates")) return <NoAccess />;
   return <WithRecordId>{(id) => <EstimateDetail id={id} />}</WithRecordId>;
 }
 
@@ -58,7 +58,7 @@ function EstimateDetail({ id }: { id: string }) {
   const { data: est, loading } = useRecord("estimates", id);
   const leadId = (est?.leadId as string | undefined) ?? null;
   // Some roles (e.g. investors) can read estimates but not leads; the lead's name is saved on the estimate anyway.
-  const { data: lead } = useRecord("leads", canRead(profile.role, "leads") ? leadId : null);
+  const { data: lead } = useRecord("leads", canRead(profile, "leads") ? leadId : null);
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const router = useRouter();
@@ -93,7 +93,7 @@ function EstimateDetail({ id }: { id: string }) {
   return (
     <div className="animate-fade-up">
       <div className="print:hidden">
-        <BackLink href={leadId && canRead(profile.role, "leads") ? `/crm/leads/view?id=${leadId}` : "/crm/documents"} label={leadId && canRead(profile.role, "leads") ? String(est.leadIdLabel ?? "Lead") : "Documents"} />
+        <BackLink href={leadId && canRead(profile, "leads") ? `/crm/leads/view?id=${leadId}` : "/crm/documents"} label={leadId && canRead(profile, "leads") ? String(est.leadIdLabel ?? "Lead") : "Documents"} />
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -137,7 +137,7 @@ function EstimateDetail({ id }: { id: string }) {
               onError={setMessage}
               onDelete={async () => {
                 await deleteRecord("estimates", est.id);
-                router.push(leadId && canRead(profile.role, "leads") ? `/crm/leads/view?id=${leadId}` : "/crm/documents");
+                router.push(leadId && canRead(profile, "leads") ? `/crm/leads/view?id=${leadId}` : "/crm/documents");
               }}
             />
           </div>

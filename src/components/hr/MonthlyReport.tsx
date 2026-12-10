@@ -34,7 +34,7 @@ export function MonthlyReportButton({ employeeId }: { employeeId: string }) {
 
 export function MonthlyReportPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "employees") || !canRead(profile.role, "attendance")) return <NoAccess />;
+  if (!canRead(profile, "employees") || !canRead(profile, "attendance")) return <NoAccess />;
   return (
     <Suspense fallback={<Loading />}>
       <ReportFromUrl />

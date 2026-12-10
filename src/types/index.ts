@@ -7,6 +7,8 @@ export interface UserProfile {
   displayName: string;
   photoURL?: string;
   role: UserRole;
+  /** Roles this person also acts in, on top of `role` (see EXTRA_ROLE_CHOICES). Set by admins. */
+  extraRoles?: string[];
   /** For client users: the clients/{id} record they belong to. */
   clientId?: string;
   clientIdLabel?: string;

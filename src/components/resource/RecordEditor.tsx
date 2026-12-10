@@ -7,7 +7,6 @@ import { useSettings } from "@/components/settings/SettingsProvider";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import type { ModuleDefinition } from "@/config/modules";
-import type { Role } from "@/config/roles";
 import { moduleAccess } from "@/lib/access";
 import { db } from "@/lib/firebase";
 import { createRecord, updateRecord } from "@/lib/records";
@@ -126,7 +125,7 @@ export function RecordEditor({ module, record, preset, title, onClose, onSaved }
         values={values}
         onChange={setValues}
         onSubmit={save}
-        role={profile.role as Role}
+        role={profile}
         isManager={access.isManager}
         isEditing={Boolean(record)}
       />

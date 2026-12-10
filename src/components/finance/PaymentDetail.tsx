@@ -10,7 +10,7 @@ import { RecordEditor } from "@/components/resource/RecordEditor";
 import { useSettings } from "@/components/settings/SettingsProvider";
 import { Button } from "@/components/ui/Button";
 import { paymentsModule } from "@/config/modules/finance";
-import { canRead } from "@/config/roles";
+import { canRead, hasRole } from "@/config/roles";
 import { useRecord, useRecordsWhere } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { updateRecord } from "@/lib/records";
@@ -26,7 +26,7 @@ const linkButton = "inline-flex h-10 items-center gap-2 rounded-lg border border
 
 export function PaymentDetailPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "payments")) return <NoAccess />;
+  if (!canRead(profile, "payments")) return <NoAccess />;
   return <WithRecordId>{(id) => <PaymentDetail id={id} />}</WithRecordId>;
 }
 
@@ -43,10 +43,10 @@ function PaymentDetail({ id }: { id: string }) {
   const { data: pay, loading } = useRecord("payments", id);
   const received = pay?.direction !== "paid";
   const targetId = ((received ? pay?.invoiceId : pay?.billId) as string | undefined) ?? null;
-  const { data: target } = useRecord(received ? "invoices" : "purchases", canRead(profile.role, received ? "invoices" : "purchases") ? targetId : null);
+  const { data: target } = useRecord(received ? "invoices" : "purchases", canRead(profile, received ? "invoices" : "purchases") ? targetId : null);
   const partyModule = received ? "clients" : "suppliers";
   const partyId = ((received ? target?.clientId : target?.supplierId) as string | undefined) ?? null;
-  const { data: party } = useRecord(partyModule, canRead(profile.role, partyModule) ? partyId : null);
+  const { data: party } = useRecord(partyModule, canRead(profile, partyModule) ? partyId : null);
   const all = useRecordsWhere("payments", received ? "invoiceId" : "billId", targetId);
   const [editing, setEditing] = useState(false);
 
@@ -56,7 +56,7 @@ function PaymentDetail({ id }: { id: string }) {
   const b = settings.business;
   const access = moduleAccess(paymentsModule, profile);
   // Admins, and sales staff on money received, choose who signs the receipt.
-  const canSign = profile.role === "admin" || (profile.role === "sales" && received);
+  const canSign = hasRole(profile, "admin") || (hasRole(profile, "sales") && received);
   const no = receiptNo(pay);
   const amount = Number(pay.amount) || 0;
   const docNo = String((received ? target?.invoiceNumber ?? pay.invoiceIdLabel : target?.billNumber ?? pay.billIdLabel) ?? "");
@@ -108,7 +108,7 @@ function PaymentDetail({ id }: { id: string }) {
             <a href={mailHref(party?.email, subject, text)} className={linkButton}>
               <Mail className="size-4" /> Email
             </a>
-            {received && targetId && canRead(profile.role, "invoices") && (
+            {received && targetId && canRead(profile, "invoices") && (
               <Link href={`/finance/invoices/view?id=${targetId}`} className={linkButton}>
                 <FileText className="size-4" /> Invoice
               </Link>

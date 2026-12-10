@@ -93,7 +93,7 @@ interface GalleryProps {
  */
 export function Gallery(props: GalleryProps) {
   const profile = useProfile();
-  if (!canRead(profile.role, props.module)) return <NoAccess />;
+  if (!canRead(profile, props.module)) return <NoAccess />;
   return <GalleryInner {...props} />;
 }
 
@@ -103,7 +103,7 @@ function GalleryInner({ gallery, module, title, description }: GalleryProps) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const canEdit = permissionFor(profile.role, module).create;
+  const canEdit = permissionFor(profile, module).create;
 
   const { data: files, loading, error } = useLiveQuery<GalleryFile>(() => query(collection(db(), "gallery"), where("gallery", "==", gallery)), `gallery:${gallery}:${profile.id}`);
   const { data: products } = useModuleRecords("products", profile);
@@ -430,7 +430,7 @@ function GalleryInner({ gallery, module, title, description }: GalleryProps) {
                     <span className="text-xs whitespace-nowrap text-subtle tabular-nums">
                       {g.files.length} file{g.files.length === 1 ? "" : "s"}
                     </span>
-                    {g.key !== NO_PRODUCT && canRead(profile.role, "products") && (
+                    {g.key !== NO_PRODUCT && canRead(profile, "products") && (
                       <Link href={`/crm/products`} className="ml-auto hidden text-xs whitespace-nowrap text-muted hover:text-foreground hover:underline sm:inline">
                         Price list
                       </Link>
@@ -438,7 +438,7 @@ function GalleryInner({ gallery, module, title, description }: GalleryProps) {
                     {canEdit && configured && (
                       <button
                         type="button"
-                        className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap text-brand-600 hover:underline", g.key === NO_PRODUCT || !canRead(profile.role, "products") ? "ml-auto" : "max-sm:ml-auto")}
+                        className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap text-brand-600 hover:underline", g.key === NO_PRODUCT || !canRead(profile, "products") ? "ml-auto" : "max-sm:ml-auto")}
                         onClick={() => {
                           setUpload([]);
                           setUploadProduct(g.key === NO_PRODUCT ? "" : g.key);
