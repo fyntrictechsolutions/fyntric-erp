@@ -192,18 +192,24 @@ export interface OfferSettings {
   signatoryTitle: string;
   probationMonths: number;
   noticePeriodDays: number;
+  /** Notice either side gives while the employee is still on probation. */
+  probationNoticeDays: number;
+  /** How often salary is reviewed. */
+  salaryReviewMonths: number;
 }
 
-export const OFFER_PLACEHOLDERS = ["name", "designation", "department", "ctc", "monthly", "joiningDate", "reportingTo", "location", "probationMonths", "noticePeriodDays", "company"] as const;
+export const OFFER_PLACEHOLDERS = ["name", "designation", "department", "ctc", "monthly", "joiningDate", "reportingTo", "location", "probationMonths", "probationNoticeDays", "noticePeriodDays", "salaryReviewMonths", "company"] as const;
 
 export const DEFAULT_OFFER: OfferSettings = {
   subject: "Offer of employment: {designation}",
   body:
-    "Dear {name},\n\nWe are pleased to offer you the position of {designation} in our {department} team at {company}. Your annual cost to company (CTC) will be {ctc} ({monthly} per month).\n\nYour date of joining will be {joiningDate}, at {location}. You will report to {reportingTo}.\n\nYou will be on probation for {probationMonths} months from your date of joining. After confirmation, either side may end the employment with {noticePeriodDays} days' notice.\n\nPlease sign and return a copy of this letter to confirm your acceptance.",
+    "Dear {name},\n\nWe are pleased to offer you the position of {designation} in our {department} team at {company}. Your annual cost to company (CTC) will be {ctc} ({monthly} per month).\n\nYour date of joining will be {joiningDate}, at {location}. You will report to {reportingTo}.\n\nYou will be on probation for {probationMonths} months from your date of joining. During the probation period, the company will closely evaluate your performance, quality of work, commitment, punctuality, conduct and ability to work with the team. Based on the outcome of this evaluation, the company may confirm your position as permanent with a revised salary, extend the probation, or end the employment. During probation, either side may end the employment with {probationNoticeDays} days' notice. After confirmation, either side may end the employment with {noticePeriodDays} days' notice.\n\nYour salary will be reviewed every {salaryReviewMonths} months, based on your performance and the company's policies.\n\nWhen your employment ends through resignation or termination, the company will provide an experience certificate and your payslips for the last 3 months. All relieving documents will be issued only if you have served the full notice period as required.\n\nPlease sign and return a copy of this letter to confirm your acceptance.",
   terms:
     "This offer is subject to verification of your certificates and previous employment.\nYou will follow the company's policies on attendance, leave and confidentiality.",
   signatoryName: "",
   signatoryTitle: "Director",
   probationMonths: 6,
   noticePeriodDays: 30,
+  probationNoticeDays: 7,
+  salaryReviewMonths: 12,
 };

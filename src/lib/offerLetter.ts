@@ -12,6 +12,9 @@ export interface OfferInput {
   location: string;
   probationMonths: number;
   noticePeriodDays: number;
+  /** Older saved letters don't have these two; the form falls back to Settings → Offer letter. */
+  probationNoticeDays: number;
+  salaryReviewMonths: number;
 }
 
 /** The offer as stored on the candidate: the inputs plus the finished wording, so it reads the same later. */
@@ -55,6 +58,8 @@ export function buildOfferLetter(
     location: input.location,
     probationMonths: String(input.probationMonths),
     noticePeriodDays: String(input.noticePeriodDays),
+    probationNoticeDays: String(input.probationNoticeDays),
+    salaryReviewMonths: String(input.salaryReviewMonths),
     company: business.name,
   };
   return {

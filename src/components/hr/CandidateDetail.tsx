@@ -458,6 +458,8 @@ function OfferEditor({ candidate: c, current, onClose }: { candidate: BaseRecord
     location: current?.location ?? "Kozhikode office",
     probationMonths: current?.probationMonths ?? settings.offer.probationMonths,
     noticePeriodDays: current?.noticePeriodDays ?? settings.offer.noticePeriodDays,
+    probationNoticeDays: current?.probationNoticeDays ?? settings.offer.probationNoticeDays,
+    salaryReviewMonths: current?.salaryReviewMonths ?? settings.offer.salaryReviewMonths,
   }));
   const [signatory, setSignatory] = useState<Signatory | null>(current?.signatory ?? null);
   const [saving, setSaving] = useState(false);
@@ -517,7 +519,9 @@ function OfferEditor({ candidate: c, current, onClose }: { candidate: BaseRecord
         {text("reportingTo", "Reporting to")}
         {text("location", "Work location")}
         {text("probationMonths", "Probation (months)", "number")}
-        {text("noticePeriodDays", "Notice period (days)", "number")}
+        {text("probationNoticeDays", "Notice during probation (days)", "number")}
+        {text("noticePeriodDays", "Notice period after confirmation (days)", "number")}
+        {text("salaryReviewMonths", "Salary review every (months)", "number")}
         <p className={cn("text-xs text-subtle sm:col-span-2")}>Monthly: {formatCurrency(Math.round((Number(v.ctc) || 0) / 12))}</p>
         <div className="rounded-lg border border-line px-3 py-2.5 sm:col-span-2">
           <SignatoryPicker compact value={signatory} onChange={setSignatory} />
