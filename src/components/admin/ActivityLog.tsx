@@ -81,7 +81,7 @@ async function fetchPage(from: string, to: string, after: QueryDocumentSnapshot 
 
 export function ActivityLog() {
   const profile = useProfile();
-  if (!canRead(profile.role, "logs")) return <NoAccess />;
+  if (!canRead(profile, "logs")) return <NoAccess />;
   return <ActivityLogPage />;
 }
 

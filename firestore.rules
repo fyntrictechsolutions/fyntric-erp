@@ -26,8 +26,16 @@ service cloud.firestore {
       return signedIn() && exists(profilePath()) && me().active == true ? me().role : 'none';
     }
 
+    // Roles a person also acts in on top of their main one ("Also acts as" in Users & roles), e.g. a
+    // project manager who also runs HR. Only team roles, and only for someone whose main role is one.
+    function extraRoles() {
+      return role() in ['project_manager', 'hr_manager', 'sales', 'staff'] ? me().get('extraRoles', []) : [];
+    }
+
+    // True when the caller acts in any of these roles, as their main role or an extra one.
     function hasRole(roles) {
-      return role() in roles;
+      return role() in roles
+        || extraRoles().hasAny(roles.removeAll(['admin', 'client', 'investor', 'viewer', 'pending', 'none']));
     }
 
     // Fyntric employees (not clients, investors or viewers).
@@ -72,6 +80,11 @@ service cloud.firestore {
 
     // ---------- Collections ----------
 
+    // "Also acts as" roles an admin gives someone: a short list of team roles only, never admin.
+    function validExtraRoles(list) {
+      return list is list && list.size() <= 4 && list.hasOnly(['project_manager', 'hr_manager', 'sales', 'staff']);
+    }
+
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || role() == 'admin');
       // Project managers pick a project's manager from the admins and project managers.
@@ -80,15 +93,18 @@ service cloud.firestore {
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.role == 'pending'
         && request.resource.data.active == true
+        && !('extraRoles' in request.resource.data)
         && !('employeeId' in request.resource.data) && !('clientId' in request.resource.data);
       // ...or takes the role, client and employee link from an admin's invitation for their verified email.
       allow create: if signedIn() && request.auth.uid == uid
         && request.auth.token.email_verified == true
         && request.resource.data.active == true
         && request.resource.data.inviteId == request.auth.token.email.lower()
+        && !('extraRoles' in request.resource.data)
         && invitationMatches(request.resource.data);
       // Admins manage everyone, but can't change their own role or disable themselves.
-      allow update: if role() == 'admin' && (uid != request.auth.uid || unchanged(['role', 'active']));
+      allow update: if role() == 'admin' && (uid != request.auth.uid || unchanged(['role', 'active']))
+        && (!('extraRoles' in request.resource.data) || validExtraRoles(request.resource.data.extraRoles));
       // Anyone can update their own name and photo.
       allow update: if signedIn() && request.auth.uid == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
@@ -111,8 +127,8 @@ service cloud.firestore {
     match /invites/{id} {
       allow read, write: if role() == 'admin';
       // HR can invite a hired candidate, only as Other Staff.
-      allow get: if role() == 'hr_manager';
-      allow create, update: if role() == 'hr_manager'
+      allow get: if hasRole(['hr_manager']);
+      allow create, update: if hasRole(['hr_manager'])
         && request.resource.data.role == 'staff'
         && request.resource.data.get('clientId', null) == null
         && (resource == null || resource.data.role == 'staff');
@@ -370,11 +386,11 @@ service cloud.firestore {
     // Delivery
 
     match /projects/{id} {
-      allow read: if seesAllProjects() || (role() == 'staff' && onTeam(resource.data)) || isMyClientRecord();
+      allow read: if seesAllProjects() || (hasRole(['staff']) && onTeam(resource.data)) || isMyClientRecord();
       allow create: if hasRole(['admin', 'project_manager']) && createsOwn();
       allow update: if (hasRole(['admin', 'project_manager']) && keepsOwner())
         // Progress follows the task board, so a team member's board change can save it.
-        || (role() == 'staff' && onTeam(resource.data)
+        || (hasRole(['staff']) && onTeam(resource.data)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['progress', 'updatedAt']));
       allow delete: if hasRole(['admin', 'project_manager']);
 
@@ -387,14 +403,14 @@ service cloud.firestore {
       // investors and viewers) can look; admins and project managers run them. Clients don't see them.
       match /{list}/{itemId} {
         allow read: if list in ['tasks', 'assets', 'checklist'] && (seesAllProjects()
-          || (role() == 'staff' && onTeam(get(/databases/$(database)/documents/projects/$(id)).data)));
+          || (hasRole(['staff']) && onTeam(get(/databases/$(database)/documents/projects/$(id)).data)));
         allow create: if list in ['tasks', 'assets', 'checklist'] && hasRole(['admin', 'project_manager']) && createsOwn();
         // Other Staff on the project's team add notes and files to Assets (they can't delete them).
-        allow create: if list == 'assets' && role() == 'staff' && createsOwn()
+        allow create: if list == 'assets' && hasRole(['staff']) && createsOwn()
           && request.resource.data.kind in ['note', 'file']
           && onTeam(get(/databases/$(database)/documents/projects/$(id)).data);
         // ...and add items to the delivery checklist (not done yet).
-        allow create: if list == 'checklist' && role() == 'staff' && createsOwn()
+        allow create: if list == 'checklist' && hasRole(['staff']) && createsOwn()
           && request.resource.data.done == false
           && onTeam(get(/databases/$(database)/documents/projects/$(id)).data);
         allow update: if list in ['tasks', 'assets', 'checklist'] && (
@@ -404,11 +420,11 @@ service cloud.firestore {
               && resource.data.get('assigneeId', null) == me().get('employeeId', null)
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'order', 'updatedAt']))
           // ...and edit the notes they wrote.
-          || (list == 'assets' && role() == 'staff' && isOwner() && resource.data.kind == 'note'
+          || (list == 'assets' && hasRole(['staff']) && isOwner() && resource.data.kind == 'note'
               && onTeam(get(/databases/$(database)/documents/projects/$(id)).data)
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'text', 'updatedAt']))
           // Team members tick checklist items off (or back on) and reword the items they added. No reorder or delete.
-          || (list == 'checklist' && role() == 'staff' && keepsOwner()
+          || (list == 'checklist' && hasRole(['staff']) && keepsOwner()
               && onTeam(get(/databases/$(database)/documents/projects/$(id)).data)
               && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['done', 'doneBy', 'doneAt', 'updatedAt'])
                 || (isOwner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt']))))
@@ -462,22 +478,22 @@ service cloud.firestore {
       // Sales staff record money received against invoices; only admins record money paid out.
       allow create: if createsOwn() && (
         role() == 'admin'
-        || (role() == 'sales' && request.resource.data.direction == 'received')
+        || (hasRole(['sales']) && request.resource.data.direction == 'received')
       );
       allow update: if role() == 'admin' && keepsOwner();
       // Sales staff choose who signs a receipt for money received (nothing else).
-      allow update: if role() == 'sales' && resource.data.direction == 'received'
+      allow update: if hasRole(['sales']) && resource.data.direction == 'received'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['signatory', 'updatedAt']);
       allow delete: if role() == 'admin';
     }
 
     match /expenses/{id} {
       allow read: if hasRole(['admin', 'investor', 'viewer']) || (internal() && isOwner())
-        || (role() == 'hr_manager' && resource.data.source == 'payroll');
+        || (hasRole(['hr_manager']) && resource.data.source == 'payroll');
       allow create: if createsOwn() && (
         role() == 'admin'
         || (internal() && request.resource.data.status == 'pending')
-        || (role() == 'hr_manager' && isPayrollExpense(id))
+        || (hasRole(['hr_manager']) && isPayrollExpense(id))
       );
       allow update: if (keepsOwner() && (
         role() == 'admin'
@@ -485,10 +501,10 @@ service cloud.firestore {
             && request.resource.data.status == 'pending')
       ))
         // HR's payroll keeps one "Salaries" expense per month in step with the paid payslips.
-        || (role() == 'hr_manager' && resource.data.source == 'payroll' && isPayrollExpense(id));
+        || (hasRole(['hr_manager']) && resource.data.source == 'payroll' && isPayrollExpense(id));
       allow delete: if role() == 'admin'
         || (internal() && isOwner() && resource.data.status == 'pending')
-        || (role() == 'hr_manager' && resource.data.source == 'payroll');
+        || (hasRole(['hr_manager']) && resource.data.source == 'payroll');
     }
 
     // Investments and withdrawals (profit or capital): only admins and investors see them, only admins record them.

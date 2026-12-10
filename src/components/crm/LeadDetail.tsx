@@ -19,7 +19,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { leadsModule } from "@/config/modules/crm";
 import { FOLLOWUP_STATUS, followupsModule } from "@/config/modules/sales";
-import { canRead } from "@/config/roles";
+import { canRead, hiddenForWho, type RoleHolder } from "@/config/roles";
 import { useRecord, useRecordsWhere } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { deleteRecord } from "@/lib/records";
@@ -28,7 +28,7 @@ import type { BaseRecord } from "@/types";
 
 export function LeadDetailPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "leads")) return <NoAccess />;
+  if (!canRead(profile, "leads")) return <NoAccess />;
   return <WithRecordId>{(id) => <LeadDetail id={id} />}</WithRecordId>;
 }
 
@@ -152,7 +152,7 @@ function LeadDetail({ id }: { id: string }) {
           Converted to client <Link href={`/crm/clients/view?id=${String(lead.clientId)}`} className="font-medium underline">{String(lead.clientIdLabel ?? "")}</Link>.
         </p>
       )}
-      <BasicDetails lead={lead} role={profile.role} />
+      <BasicDetails lead={lead} role={profile} />
 
       <Card className="mt-6 overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
@@ -222,7 +222,7 @@ const isEmptyValue = (v: unknown) => v === undefined || v === null || v === "" |
 const CONTACT_FIELDS = ["name", "company", "email", "phone", "address", "stage"];
 
 /** Contact lines without labels (they speak for themselves), then the other fields in a tight grid. */
-function BasicDetails({ lead, role }: { lead: BaseRecord; role: string }) {
+function BasicDetails({ lead, role }: { lead: BaseRecord; role: RoleHolder }) {
   const str = (k: string) => (typeof lead[k] === "string" && lead[k] ? (lead[k] as string) : "");
   const contact = [
     { icon: Building2, text: str("company") },
@@ -233,7 +233,7 @@ function BasicDetails({ lead, role }: { lead: BaseRecord; role: string }) {
   // Empty fields are left out, and short ones come first so they pair up two to a row on phones.
   const isWide = (f: (typeof leadsModule.fields)[number]) => f.type === "textarea" || f.type === "multiselect";
   const others = leadsModule.fields
-    .filter((f) => !f.hidden && !f.createOnly && !CONTACT_FIELDS.includes(f.name) && !f.hiddenFor?.includes(role as never))
+    .filter((f) => !f.hidden && !f.createOnly && !CONTACT_FIELDS.includes(f.name) && !hiddenForWho(f.hiddenFor, role))
     .filter((f) => !isEmptyValue(lead[f.name]))
     .sort((a, b) => Number(isWide(a)) - Number(isWide(b)));
   return (

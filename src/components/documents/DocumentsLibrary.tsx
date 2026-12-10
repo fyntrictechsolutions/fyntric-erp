@@ -35,13 +35,13 @@ export function DocumentsLibrary() {
   const profile = useProfile();
   const settings = useSettings();
   const router = useRouter();
-  const allowed = canRead(profile.role, "documents");
+  const allowed = canRead(profile, "documents");
   const { data, loading } = useLiveQuery<SalesDoc>(() => (allowed ? collection(db(), "documents") : null), `documents:all:${allowed}`);
   const [tab, setTab] = useState<Tab>("profile");
   const [kind, setKind] = useState<Filter | "">("");
   const [making, setMaking] = useState<"estimate" | "invoice" | null>(null);
-  const seesEstimates = canRead(profile.role, "estimates");
-  const seesInvoices = canRead(profile.role, "invoices");
+  const seesEstimates = canRead(profile, "estimates");
+  const seesInvoices = canRead(profile, "invoices");
   const estimates = useLiveQuery<BaseRecord>(() => (seesEstimates ? collection(db(), "estimates") : null), `estimates:all:${seesEstimates}`);
   const invoices = useLiveQuery<BaseRecord>(() => (seesInvoices ? collection(db(), "invoices") : null), `invoices:all:${seesInvoices}`);
   const canEstimate = moduleAccess(estimatesModule, profile).canCreate;

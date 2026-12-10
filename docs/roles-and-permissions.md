@@ -40,6 +40,16 @@ Legend: **Full** = view, add, edit, delete all records · **View** = read-only, 
 | Settings, Users & roles | Full | – | – | – | – | – | – | – |
 | Activity log | View (read-only) | – | – | – | – | – | – | – |
 
+## One person, more than one role
+
+In **Users & roles**, an admin can tick **Also acts as** for someone whose main role is Project Manager, HR Manager, Sales Staff or Other Staff. For example, a project manager who also runs HR gets *Project Manager* as the main role and *HR Manager* as an extra role.
+
+- They get everything each of their roles allows. Where two roles differ, the wider permission wins (for example, "all records" beats "own records").
+- The main role stays their title (directory, chat, documents). The menu and header show "Project Manager · also HR Manager".
+- Only these four team roles can be extra roles. Admin can't be added as an extra role, and extra roles do nothing for Admin, Client, Investor, Viewer or pending accounts.
+- The server enforces it: `hasRole()` in `firestore.rules` and `storage.rules` checks the main role or `users/{uid}.extraRoles`. Only admins can set `extraRoles`, and only to those four roles.
+- In the app, use `hasRole(profile, ...)`, `permissionFor(profile, module)` and `canRead(profile, module)` (pass the profile, not `profile.role`) so extra roles count.
+
 ## Rules that protect the workflow
 
 - New sign-ups are **pending** and see nothing until an admin gives them a role. Nobody can set their own role.

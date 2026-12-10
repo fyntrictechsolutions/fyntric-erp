@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Spinner } from "@/components/ui/Spinner";
 import { FieldValue } from "@/components/resource/FieldValue";
 import type { ModuleDefinition } from "@/config/modules";
-import type { Role } from "@/config/roles";
+import { hiddenForWho, type RoleHolder } from "@/config/roles";
 import type { BaseRecord } from "@/types";
 
 /** Reads ?id= from the URL (static pages can't have dynamic segments) and renders the detail view. */
@@ -74,11 +74,11 @@ export function RecordFields({
 }: {
   module: ModuleDefinition;
   record: BaseRecord;
-  role?: string;
+  role?: RoleHolder;
   exclude?: string[];
 }) {
   const fields = module.fields.filter(
-    (f) => !f.hidden && !f.createOnly && f.type !== "items" && !exclude.includes(f.name) && !f.hiddenFor?.includes(role as Role),
+    (f) => !f.hidden && !f.createOnly && f.type !== "items" && !exclude.includes(f.name) && !hiddenForWho(f.hiddenFor, role),
   );
   return (
     <DetailGrid

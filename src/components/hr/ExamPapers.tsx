@@ -44,7 +44,7 @@ const SAMPLE = `{
 /** The Test papers button at the top of the Hiring page, for people who manage papers. */
 export function TestPapersLink() {
   const profile = useProfile();
-  if (!canRead(profile.role, "exams")) return null;
+  if (!canRead(profile, "exams")) return null;
   return (
     <Link href="/hr/hiring/tests" className={buttonClasses("secondary")}>
       <ClipboardCheck className="size-4" aria-hidden /> Test papers
@@ -58,7 +58,7 @@ export function ExamPapersPage() {
   const { data, loading, allowed } = useModuleRecords<ExamPaper>("exams", profile);
   const [importing, setImporting] = useState(false);
   if (!allowed) return <NoAccess />;
-  const canCreate = permissionFor(profile.role, "exams").create;
+  const canCreate = permissionFor(profile, "exams").create;
 
   return (
     <div className="animate-fade-up">
@@ -182,7 +182,7 @@ function ImportPaper({ onClose, paper }: { onClose: () => void; paper?: ExamPape
 
 export function ExamPaperDetailPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "exams")) return <NoAccess />;
+  if (!canRead(profile, "exams")) return <NoAccess />;
   return <WithRecordId>{(id) => <ExamPaperDetail id={id} />}</WithRecordId>;
 }
 
@@ -197,7 +197,7 @@ function ExamPaperDetail({ id }: { id: string }) {
 
   if (loading) return <Loading />;
   if (!paper) return <NotFound what="question paper" />;
-  const perm = permissionFor(profile.role, "exams");
+  const perm = permissionFor(profile, "exams");
   const canEdit = perm.update === "all";
 
   const setActive = async (active: boolean) => {

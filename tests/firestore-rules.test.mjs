@@ -794,6 +794,41 @@ describe("chat", () => {
   });
 });
 
+describe("extra roles (Also acts as)", () => {
+  test("a project manager who also runs HR gets HR's access, on both Firestore and Storage", async () => {
+    const pmhr = await signUp("pmhr");
+    await setDoc(doc(pmhr.db, "users", pmhr.uid), { email: "pmhr", displayName: "pmhr", role: "pending", active: true });
+    await admin.doc(`users/${pmhr.uid}`).update({ role: "project_manager" });
+    assert.equal(await allowed(getDoc(doc(pmhr.db, "salaries", "emp1"))), false);
+    // Only admins give extra roles, and only team roles.
+    assert.equal(await allowed(updateDoc(doc(pmhr.db, "users", pmhr.uid), { extraRoles: ["hr_manager"] })), false);
+    assert.equal(await allowed(updateDoc(doc(users.admin.db, "users", pmhr.uid), { extraRoles: ["admin"] })), false);
+    assert.equal(await allowed(updateDoc(doc(users.admin.db, "users", pmhr.uid), { extraRoles: "hr_manager" })), false);
+    assert.equal(await allowed(updateDoc(doc(users.admin.db, "users", pmhr.uid), { extraRoles: ["hr_manager"] })), true);
+    assert.equal(await allowed(getDoc(doc(pmhr.db, "salaries", "emp1"))), true);
+    assert.equal(await allowed(setDoc(doc(pmhr.db, "salaries", "emp2"), { current: { total: 1 } })), true);
+    // Still a project manager too.
+    assert.equal(await allowed(updateDoc(doc(pmhr.db, "projects", "p1"), { status: "in_progress" })), true);
+    // Not admin.
+    assert.equal(await allowed(getDocs(collection(pmhr.db, "users"))), false);
+    // Extra sales role works in Storage too.
+    await admin.doc(`users/${pmhr.uid}`).update({ extraRoles: ["sales"] });
+    assert.equal(await allowed(uploadBytes(ref(pmhr.storage, "gallery/sales/x1/a.png"), new Uint8Array([1]), { contentType: "image/png" })), true);
+    await admin.doc(`users/${pmhr.uid}`).update({ extraRoles: [] });
+    assert.equal(await allowed(getDoc(doc(pmhr.db, "salaries", "emp1"))), false);
+    assert.equal(await allowed(uploadBytes(ref(pmhr.storage, "gallery/sales/x2/a.png"), new Uint8Array([1]), { contentType: "image/png" })), false);
+  });
+  test("extra roles do nothing for viewers, clients, investors or pending people, and can't be self-granted at sign-up", async () => {
+    const v = await signUp("vx");
+    assert.equal(await allowed(setDoc(doc(v.db, "users", v.uid), { email: "vx", displayName: "vx", role: "pending", active: true, extraRoles: ["hr_manager"] })), false);
+    await setDoc(doc(v.db, "users", v.uid), { email: "vx", displayName: "vx", role: "pending", active: true });
+    await admin.doc(`users/${v.uid}`).update({ extraRoles: ["hr_manager"] });
+    assert.equal(await allowed(getDoc(doc(v.db, "salaries", "emp1"))), false);
+    await admin.doc(`users/${v.uid}`).update({ role: "viewer" });
+    assert.equal(await allowed(getDoc(doc(v.db, "salaries", "emp1"))), false);
+  });
+});
+
 describe("recent opens", () => {
   test("each person keeps their own last-opened order", async () => {
     assert.equal(await allowed(setDoc(doc(users.staff.db, "recentOpens", users.staff.uid), { projects: { p1: 1 } }, { merge: true })), true);

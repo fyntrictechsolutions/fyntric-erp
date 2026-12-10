@@ -34,7 +34,7 @@ import type { BaseRecord } from "@/types";
 
 export function CandidateDetailPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "candidates")) return <NoAccess />;
+  if (!canRead(profile, "candidates")) return <NoAccess />;
   return <WithRecordId>{(id) => <CandidateDetail id={id} />}</WithRecordId>;
 }
 
@@ -414,7 +414,7 @@ function FinalProcess({ candidate: c, canEdit }: { candidate: BaseRecord; canEdi
             <div className="flex flex-wrap items-center gap-3 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200">
               <CheckCircle2 className="size-5" />
               <span className="flex-1">Joined the team{c.convertedAt ? ` on ${formatDate(c.convertedAt)}` : ""}.</span>
-              {typeof c.employeeId === "string" && canRead(profile.role, "employees") && (
+              {typeof c.employeeId === "string" && canRead(profile, "employees") && (
                 <Link href={`/hr/employees/view?id=${c.employeeId}`} className="font-medium underline">Open employee record</Link>
               )}
             </div>

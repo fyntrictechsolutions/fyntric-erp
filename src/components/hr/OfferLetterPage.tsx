@@ -14,7 +14,7 @@ import { OfferLetterSheet } from "./OfferLetterSheet";
 
 export function OfferLetterPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "candidates")) return <NoAccess />;
+  if (!canRead(profile, "candidates")) return <NoAccess />;
   return <WithRecordId>{(id) => <OfferView id={id} />}</WithRecordId>;
 }
 

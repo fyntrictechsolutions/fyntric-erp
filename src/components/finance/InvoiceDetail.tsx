@@ -29,7 +29,7 @@ const linkButton = "inline-flex h-10 items-center gap-2 rounded-lg border border
 
 export function InvoiceDetailPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "invoices")) return <NoAccess />;
+  if (!canRead(profile, "invoices")) return <NoAccess />;
   return <WithRecordId>{(id) => <InvoiceDetail id={id} />}</WithRecordId>;
 }
 
@@ -40,8 +40,8 @@ function InvoiceDetail({ id }: { id: string }) {
   const profile = useProfile();
   const settings = useSettings();
   const { data: inv, loading } = useRecord("invoices", id);
-  const { data: client } = useRecord("clients", canRead(profile.role, "clients") ? ((inv?.clientId as string) ?? null) : null);
-  const seesPayments = canRead(profile.role, "payments");
+  const { data: client } = useRecord("clients", canRead(profile, "clients") ? ((inv?.clientId as string) ?? null) : null);
+  const seesPayments = canRead(profile, "payments");
   const payments = useRecordsWhere("payments", "invoiceId", seesPayments ? id : null);
   const [editing, setEditing] = useState(false);
   const [paying, setPaying] = useState(false);

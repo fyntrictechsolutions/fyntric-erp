@@ -17,7 +17,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { clientsModule } from "@/config/modules/crm";
 import { projectsModule } from "@/config/modules/projects";
 import type { ModuleDefinition } from "@/config/modules/types";
-import { canRead, type Role } from "@/config/roles";
+import { canRead } from "@/config/roles";
 import { useRecord, useRecordsWhere } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { asList, formatDate } from "@/lib/format";
@@ -25,7 +25,7 @@ import { deleteRecord } from "@/lib/records";
 
 export function ClientDetailPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "clients")) return <NoAccess />;
+  if (!canRead(profile, "clients")) return <NoAccess />;
   return <WithRecordId>{(id) => <ClientDetail id={id} />}</WithRecordId>;
 }
 
@@ -40,12 +40,11 @@ const optionOf = (module: ModuleDefinition, value: unknown) => module.fields.fin
 /** A client's page: details, the lead it came from, projects, estimates, invoices and documents. */
 function ClientDetail({ id }: { id: string }) {
   const profile = useProfile();
-  const role = profile.role as Role;
   const router = useRouter();
   const { data: client, loading } = useRecord("clients", id);
   const fromLeadId = (client?.fromLeadId as string | undefined) ?? null;
-  const { data: lead } = useRecord("leads", canRead(role, "leads") ? fromLeadId : null);
-  const projects = useRecordsWhere("projects", "clientId", canRead(role, "projects") ? id : null);
+  const { data: lead } = useRecord("leads", canRead(profile, "leads") ? fromLeadId : null);
+  const projects = useRecordsWhere("projects", "clientId", canRead(profile, "projects") ? id : null);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -109,7 +108,7 @@ function ClientDetail({ id }: { id: string }) {
         <p className="mb-4 flex items-center gap-2 rounded-lg bg-tint px-3 py-2 text-sm text-body">
           <Target className="size-4 text-subtle" aria-hidden />
           Came from the lead{" "}
-          {canRead(role, "leads") ? (
+          {canRead(profile, "leads") ? (
             <Link href={`/crm/leads/view?id=${fromLeadId}`} className="font-medium text-accent hover:underline">{String(lead?.name ?? client.contactPerson ?? "lead")}</Link>
           ) : (
             String(client.contactPerson ?? "")
@@ -119,10 +118,10 @@ function ClientDetail({ id }: { id: string }) {
       )}
 
       <Card className="p-5 sm:p-6">
-        <RecordFields module={clientsModule} record={client} role={role} exclude={["name", "status"]} />
+        <RecordFields module={clientsModule} record={client} role={profile} exclude={["name", "status"]} />
       </Card>
 
-      {canRead(role, "projects") && (
+      {canRead(profile, "projects") && (
         <ListCard title="Projects" hint="Work for this client." icon={FolderKanban} loading={projects.loading} empty="No projects yet">
           {projects.data.map((p) => {
             const st = optionOf(projectsModule, p.status);

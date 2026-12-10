@@ -15,7 +15,7 @@ export function collectionName(module: ModuleKey): string {
  * Firestore rules reject any query that could return more than that.
  */
 export function scopedQuery(module: ModuleKey, profile: UserProfile, ownOnly = false): Query | null {
-  const { read } = permissionFor(profile.role, module);
+  const { read } = permissionFor(profile, module);
   const ref = collection(db(), collectionName(module));
   if (read === "none") return null;
   if (ownOnly) return query(ref, where("userId", "==", profile.id));

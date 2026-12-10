@@ -34,7 +34,7 @@ export function SettingsPage() {
   const asked = useSearchParams().get("tab") as Tab | null;
   const [tab, setTab] = useState<Tab>(asked && TAB_VALUES.includes(asked) ? asked : "business");
   const [state, setState] = useState<SaveState>("idle");
-  if (!canRead(profile.role, "settings")) return <NoAccess />;
+  if (!canRead(profile, "settings")) return <NoAccess />;
 
   return (
     <div className="animate-fade-up">

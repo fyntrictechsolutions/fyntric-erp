@@ -1,6 +1,6 @@
 import { BarChart3, Banknote, MessageCircle, PiggyBank, FileStack, Globe, History, Images, LayoutDashboard, LifeBuoy, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
 import { MODULES } from "@/config/modules";
-import { canRead, CHAT_ROLES, INTERNAL_ROLES, type ModuleKey, type Role } from "@/config/roles";
+import { canRead, CHAT_ROLES, hasRole, INTERNAL_ROLES, rolesOf, type ModuleKey, type Role, type RoleHolder } from "@/config/roles";
 
 export interface NavItem {
   label: string;
@@ -52,8 +52,8 @@ export const NAVIGATION: NavSection[] = [
   { items: [{ label: "Help & support", href: "/help", icon: LifeBuoy }] },
 ];
 
-export function navVisible(item: NavItem, role: Role | "pending"): boolean {
-  if (role === "pending") return false;
-  if (item.roles && !item.roles.includes(role)) return false;
-  return !item.module || canRead(role, item.module);
+export function navVisible(item: NavItem, who: RoleHolder): boolean {
+  if (!rolesOf(who).length) return false;
+  if (item.roles && !hasRole(who, ...item.roles)) return false;
+  return !item.module || canRead(who, item.module);
 }

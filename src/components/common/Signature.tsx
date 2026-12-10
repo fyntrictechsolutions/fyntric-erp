@@ -5,6 +5,7 @@ import { PenLine } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
+import { hasRole, type Role } from "@/config/roles";
 import { useLiveQuery } from "@/hooks/useCollection";
 import { cn } from "@/lib/cn";
 import { db } from "@/lib/firebase";
@@ -12,12 +13,12 @@ import { SIGNATURES, signatoryOf, toSignatory, type Signatory, type SignatureTem
 import type { BaseRecord } from "@/types";
 
 /** Roles that pick a signature on documents (and so may read the saved signatures). Mirrors firestore.rules. */
-export const SIGNING_ROLES = ["admin", "project_manager", "hr_manager", "sales"];
+export const SIGNING_ROLES: Role[] = ["admin", "project_manager", "hr_manager", "sales"];
 
 /** The saved signatures, in the order set in Settings. */
 export function useSignatures() {
   const profile = useProfile();
-  const allowed = SIGNING_ROLES.includes(profile.role);
+  const allowed = hasRole(profile, ...SIGNING_ROLES);
   const { data, loading } = useLiveQuery<SignatureTemplate & BaseRecord>(() => (allowed ? collection(db(), SIGNATURES) : null), `signatures:${allowed}`);
   const list = useMemo(() => [...data].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name)) as SignatureTemplate[], [data]);
   return { list, loading };
@@ -148,7 +149,7 @@ export function SignatureBlock({
 export function SignatoryBar({ value, canEdit, save, className }: { value: unknown; canEdit: boolean; save: (s: Signatory | null) => Promise<unknown>; className?: string }) {
   const profile = useProfile();
   const [error, setError] = useState<string | null>(null);
-  if (!SIGNING_ROLES.includes(profile.role)) return null;
+  if (!hasRole(profile, ...SIGNING_ROLES)) return null;
   return (
     <div className={cn("mb-4 rounded-xl border border-line bg-surface px-4 py-3 print:hidden", className)}>
       <SignatoryPicker

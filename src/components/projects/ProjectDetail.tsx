@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { projectsModule } from "@/config/modules/projects";
-import { canRead, INTERNAL_ROLES, type Role } from "@/config/roles";
+import { canRead, hasRole, INTERNAL_ROLES, type Role } from "@/config/roles";
 import { useLiveQuery, useRecord, useRecordsWhere } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { db } from "@/lib/firebase";
@@ -27,7 +27,7 @@ import { TaskBoard } from "./TaskBoard";
 
 export function ProjectDetailPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "projects")) return <NoAccess />;
+  if (!canRead(profile, "projects")) return <NoAccess />;
   return <WithRecordId>{(id) => <ProjectDetail id={id} />}</WithRecordId>;
 }
 
@@ -58,7 +58,7 @@ function ProjectDetail({ id }: { id: string }) {
   }, [Boolean(project), profile.id, id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tab, setTab] = useState<Tab>("summary");
   const [editing, setEditing] = useState(false);
-  const seesWork = SEES_WORK.includes(role);
+  const seesWork = SEES_WORK.some((r) => hasRole(profile, r));
   const tasks = useSub<ProjectTask>(id, "tasks", seesWork);
   const teamAssets = useSub<ProjectAsset>(id, "assets", seesWork);
   // Admin-only files and notes come from their own list, which only admins can read.
@@ -69,16 +69,16 @@ function ProjectDetail({ id }: { id: string }) {
   };
   const checklist = useSub<ChecklistEntry>(id, "checklist", seesWork);
   // Hours logged: only people who see everyone's timesheets.
-  const seesHours = role === "admin" || role === "project_manager";
+  const seesHours = hasRole(profile, "admin", "project_manager");
   const hours = useRecordsWhere("timesheets", "projectId", seesHours ? id : null);
   // Documents tab: sales documents, quick estimates (from the client's lead) and the project's invoices.
-  const seesDocs = canRead(role, "documents") || canRead(role, "estimates") || canRead(role, "invoices");
-  const { data: client } = useRecord("clients", seesDocs && canRead(role, "clients") ? ((project?.clientId as string | undefined) ?? null) : null);
+  const seesDocs = canRead(profile, "documents") || canRead(profile, "estimates") || canRead(profile, "invoices");
+  const { data: client } = useRecord("clients", seesDocs && canRead(profile, "clients") ? ((project?.clientId as string | undefined) ?? null) : null);
 
   // Progress follows the task planner: tasks done ÷ all tasks. Saved on the project so lists and the dashboard show it too.
   const progress = taskProgress(tasks.data);
   const onTeam = Boolean(profile.employeeId) && ((project?.teamIds as string[] | undefined) ?? []).includes(profile.employeeId!);
-  const savesProgress = role === "admin" || role === "project_manager" || (role === "staff" && onTeam);
+  const savesProgress = hasRole(profile, "admin", "project_manager") || (hasRole(profile, "staff") && onTeam);
   const stored = project ? Number(project.progress) || 0 : null;
   useEffect(() => {
     if (!seesWork || !savesProgress || tasks.loading || stored === null || stored === progress) return;
@@ -91,7 +91,7 @@ function ProjectDetail({ id }: { id: string }) {
   const access = moduleAccess(projectsModule, profile);
   const manages = access.isManager;
   const status = projectsModule.fields.find((f) => f.name === "status")!.options!.find((o) => o.value === project.status);
-  const work: ProjectWork = { projectId: id, manages, contributes: manages || (role === "staff" && onTeam) };
+  const work: ProjectWork = { projectId: id, manages, contributes: manages || (hasRole(profile, "staff") && onTeam) };
 
   return (
     <div className="animate-fade-up">

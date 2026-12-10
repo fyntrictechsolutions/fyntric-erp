@@ -26,7 +26,7 @@ import { PayslipEditor, STATUS } from "./Payroll";
 
 export function PayslipPage() {
   const profile = useProfile();
-  if (!canRead(profile.role, "payroll")) return <NoAccess />;
+  if (!canRead(profile, "payroll")) return <NoAccess />;
   return <WithRecordId>{(id) => <PayslipView id={id} />}</WithRecordId>;
 }
 
@@ -56,7 +56,7 @@ function PayslipView({ id }: { id: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<{ text: string; tone: "ok" | "error" } | null>(null);
   const [mode, setMode] = useState<"edit" | "pay" | null>(null);
-  const manages = permissionFor(profile.role, "payroll").update === "all";
+  const manages = permissionFor(profile, "payroll").update === "all";
 
   if (loading) return <Loading />;
   if (!slip) return <NotFound what="payslip" />;

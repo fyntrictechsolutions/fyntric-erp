@@ -48,7 +48,7 @@ async function saveProduct(p: WebsiteProduct, note?: string) {
  */
 export function WebsiteProducts() {
   const profile = useProfile();
-  const allowed = canRead(profile.role, "websiteProducts");
+  const allowed = canRead(profile, "websiteProducts");
   const saved = useLiveQuery<Saved>(() => (allowed ? collection(db(), WEBSITE_PRODUCTS_COLLECTION) : null), `websiteProducts:${allowed}`);
   const [editing, setEditing] = useState<string | null>(null);
 

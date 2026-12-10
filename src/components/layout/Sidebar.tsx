@@ -16,7 +16,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
   const sections = NAVIGATION.map((s) => ({
     ...s,
-    items: s.items.filter((i) => navVisible(i, profile.role)),
+    items: s.items.filter((i) => navVisible(i, profile)),
   })).filter((s) => s.items.length);
 
   return (

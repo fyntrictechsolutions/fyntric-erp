@@ -11,7 +11,10 @@ service firebase.storage {
     }
 
     function hasRole(roles) {
-      return request.auth != null && profile().active == true && profile().role in roles;
+      return request.auth != null && profile().active == true && (profile().role in roles
+        // "Also acts as" roles (see hasRole in firestore.rules): team roles only, for someone whose main role is one.
+        || (profile().role in ['project_manager', 'hr_manager', 'sales', 'staff']
+          && profile().get('extraRoles', []).hasAny(roles.removeAll(['admin', 'client', 'investor', 'viewer']))));
     }
 
     // Largest file per kind: video and audio up to 200 MB, everything else up to 25 MB.
