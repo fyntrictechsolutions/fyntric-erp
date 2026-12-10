@@ -11,6 +11,11 @@ export const projectsModule: ModuleDefinition = {
   icon: FolderKanban,
   href: "/projects",
   detailHref: (id) => `/projects/view?id=${id}`,
+  sortByLastOpened: true,
+  sorts: [
+    { label: "Priority (high to low)", field: "priority" },
+    { label: "Budget (high to low)", field: "budget" },
+  ],
   statusField: "status",
   searchFields: ["name", "code", "clientIdLabel", "managerIdLabel", "teamIdsLabel"],
   columns: ["name", "clientId", "managerId", "dueDate", "progress", "status"],

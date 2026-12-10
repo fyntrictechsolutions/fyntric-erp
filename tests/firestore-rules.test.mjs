@@ -794,6 +794,15 @@ describe("chat", () => {
   });
 });
 
+describe("recent opens", () => {
+  test("each person keeps their own last-opened order", async () => {
+    assert.equal(await allowed(setDoc(doc(users.staff.db, "recentOpens", users.staff.uid), { projects: { p1: 1 } }, { merge: true })), true);
+    assert.equal(await allowed(getDoc(doc(users.staff.db, "recentOpens", users.staff.uid))), true);
+    assert.equal(await allowed(getDoc(doc(users.sales.db, "recentOpens", users.staff.uid))), false);
+    assert.equal(await allowed(setDoc(doc(users.sales.db, "recentOpens", users.staff.uid), { projects: {} })), false);
+  });
+});
+
 describe("signatures", () => {
   const png = "data:image/png;base64,iVBORw0KGgo=";
   test("admins manage saved signatures; people who prepare documents read them", async () => {

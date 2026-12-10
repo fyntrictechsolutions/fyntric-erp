@@ -18,6 +18,7 @@ import { useModuleRecords } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import { deleteRecord, updateRecord } from "@/lib/records";
+import { byLastOpened, useRecentOpens } from "@/lib/recentOpens";
 import type { BaseRecord } from "@/types";
 import { FieldValue } from "./FieldValue";
 import { QuickSelect } from "./QuickSelect";
@@ -47,6 +48,35 @@ export function ResourcePage({ module, intro, title, headerActions }: ResourcePa
   const role = profile.role as Role;
   const access = moduleAccess(module, profile);
   const { data, loading, error } = useModuleRecords(module.key, profile, module.ownRecordsOnly);
+  const opens = useRecentOpens(profile.id, module.sortByLastOpened ? module.key : undefined);
+  // Sort menu: the default order first, then the module's own orders on fields this role can see.
+  const sortChoices = useMemo(
+    () => (module.sorts ?? []).filter((o) => {
+      const f = module.fields.find((x) => x.name === o.field);
+      return f && !f.hiddenFor?.includes(role);
+    }),
+    [module.sorts, module.fields, role],
+  );
+  const sortStore = `sort:${module.key}`;
+  const [sortBy, setSortByState] = useState("");
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(sortStore) ?? "";
+      // Restored after hydration, so the first render matches the server's.
+      if (saved) queueMicrotask(() => setSortByState(saved));
+    } catch {
+      /* storage unavailable: keep the default */
+    }
+  }, [sortStore]);
+  const setSortBy = (v: string) => {
+    setSortByState(v);
+    try {
+      window.localStorage.setItem(sortStore, v);
+    } catch {
+      /* not remembered */
+    }
+  };
+  const activeSort = sortChoices.find((o) => o.field === sortBy);
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -86,13 +116,25 @@ export function ResourcePage({ module, intro, title, headerActions }: ResourcePa
 
   const rows = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return data.filter((r) => {
+    const shown = data.filter((r) => {
       if (status && r[module.statusField!] !== status) return false;
       if (kind && kindValue(module.fields.find((f) => f.name === module.secondFilterField), r) !== kind) return false;
       if (!term) return true;
       return module.searchFields.some((f) => String(r[f] ?? "").toLowerCase().includes(term));
     });
-  }, [data, search, status, kind, module.fields, module.secondFilterField, module.searchFields, module.statusField]);
+    const ordered = module.sortByLastOpened ? byLastOpened(shown, opens) : shown;
+    if (!activeSort) return ordered;
+    const field = module.fields.find((f) => f.name === activeSort.field);
+    const values = field?.options?.map((o) => o.value) ?? [];
+    const rank = (r: BaseRecord) => {
+      const v = r[activeSort.field];
+      if (values.length) return values.indexOf(String(v ?? field?.defaultValue ?? ""));
+      const n = Number(v);
+      return v === undefined || v === null || v === "" || Number.isNaN(n) ? -Infinity : n;
+    };
+    // Stable: ties keep the last-opened order.
+    return ordered.map((r, i) => ({ r, i, k: rank(r) })).sort((a, b) => (b.k === a.k ? a.i - b.i : b.k > a.k ? 1 : -1)).map((x) => x.r);
+  }, [data, search, status, kind, opens, activeSort, module.fields, module.secondFilterField, module.searchFields, module.statusField, module.sortByLastOpened]);
 
   const close = useCallback(() => setEditor(null), []);
   const openCreate = () => setEditor({ record: null });
@@ -190,6 +232,19 @@ export function ResourcePage({ module, intro, title, headerActions }: ResourcePa
             </div>
           )}
           </div>
+          {sortChoices.length > 0 && (
+            <label className="flex shrink-0 items-center gap-2 text-sm text-muted lg:ml-auto">
+              Sort
+              <select value={activeSort ? sortBy : ""} onChange={(e) => setSortBy(e.target.value)} className="h-9 rounded-lg border border-line bg-surface px-2 text-sm text-foreground" aria-label="Sort by">
+                <option value="">{module.sortByLastOpened ? "Last opened by me" : "Default"}</option>
+                {sortChoices.map((o) => (
+                  <option key={o.field} value={o.field}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
 
         {loading ? (

@@ -178,6 +178,10 @@ export interface ModuleDefinition {
   managersEditOnly?: boolean;
   /** Clicking a row opens this page. */
   detailHref?: (id: string) => string;
+  /** The list shows the records the signed-in person opened most recently on top (each person has their own order). */
+  sortByLastOpened?: boolean;
+  /** Extra orders in the list's Sort menu, highest first: a select field ranks by its options (last option highest), a number by value. */
+  sorts?: { label: string; field: string }[];
   /** Checks the form before saving; return a message to stop the save. `record` is the saved version when editing. */
   validate?: (values: Record<string, unknown>, record?: BaseRecord) => string | null | Promise<string | null>;
   /** Adjusts a saved record before it goes into the edit form (e.g. older data moved into newer fields). */
