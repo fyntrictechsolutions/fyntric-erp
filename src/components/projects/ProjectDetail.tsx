@@ -3,6 +3,7 @@
 import { collection } from "firebase/firestore";
 import { CheckSquare, FolderOpen, KanbanSquare, Pencil, Timer } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { markOpened } from "@/lib/recentOpens";
 import { useProfile } from "@/components/auth/AuthProvider";
 import { BackLink, Loading, NotFound, RecordFields, Tabs, WithRecordId } from "@/components/common/DetailShell";
 import { NoAccess } from "@/components/resource/ModulePage";
@@ -51,6 +52,10 @@ function ProjectDetail({ id }: { id: string }) {
   const profile = useProfile();
   const role = profile.role as Role;
   const { data: project, loading } = useRecord("projects", id);
+  // Puts this project at the top of this person's Projects list.
+  useEffect(() => {
+    if (project) markOpened(profile.id, "projects", id).catch(() => undefined);
+  }, [Boolean(project), profile.id, id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [tab, setTab] = useState<Tab>("summary");
   const [editing, setEditing] = useState(false);
   const seesWork = SEES_WORK.includes(role);
