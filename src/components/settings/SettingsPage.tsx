@@ -653,8 +653,16 @@ function OfferTab({ onState }: { onState: (s: SaveState) => void }) {
           <input id="o-prob" type="number" min={0} className={inputClasses} value={values.probationMonths} onChange={(e) => set("probationMonths", Number(e.target.value) || 0)} />
         </div>
         <div>
-          <label htmlFor="o-notice" className={labelClasses}>Default notice period (days)</label>
+          <label htmlFor="o-pnotice" className={labelClasses}>Default notice during probation (days)</label>
+          <input id="o-pnotice" type="number" min={0} className={inputClasses} value={values.probationNoticeDays} onChange={(e) => set("probationNoticeDays", Number(e.target.value) || 0)} />
+        </div>
+        <div>
+          <label htmlFor="o-notice" className={labelClasses}>Default notice period after confirmation (days)</label>
           <input id="o-notice" type="number" min={0} className={inputClasses} value={values.noticePeriodDays} onChange={(e) => set("noticePeriodDays", Number(e.target.value) || 0)} />
+        </div>
+        <div>
+          <label htmlFor="o-review" className={labelClasses}>Default salary review (every N months)</label>
+          <input id="o-review" type="number" min={0} className={inputClasses} value={values.salaryReviewMonths} onChange={(e) => set("salaryReviewMonths", Number(e.target.value) || 0)} />
         </div>
       </div>
     </Card>
