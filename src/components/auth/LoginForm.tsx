@@ -31,6 +31,12 @@ const MESSAGES: Record<string, string> = {
   "auth/popup-closed-by-user": "Google sign-in was closed before finishing.",
 };
 
+/** Where to go after signing in: back to the Claude connection page when that's where the person came from. */
+function nextPath(): string {
+  const next = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("next");
+  return next && next.startsWith("/mcp/authorize?") ? next : "/dashboard";
+}
+
 function authMessage(e: unknown): string {
   const code = (e as { code?: string })?.code ?? "";
   return MESSAGES[code] ?? (e instanceof Error ? e.message : "Something went wrong.");
@@ -48,7 +54,7 @@ export function LoginForm() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!loading && user) router.replace("/dashboard");
+    if (!loading && user) router.replace(nextPath());
   }, [loading, user, router]);
 
   const run = async (fn: () => Promise<unknown>) => {

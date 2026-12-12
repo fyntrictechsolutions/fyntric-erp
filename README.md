@@ -151,6 +151,10 @@ While the app is open, new chat messages pop up on any page with a chime. To als
 
 Each person then turns notifications on per device with the bell in Chat. On iPhone and iPad this works only in the app added to the Home Screen (iOS 16.4 or later). `/api/chat-push` checks the sender's sign-in and reads the chat with it, so only members can notify, and only about their own message.
 
+### 8. Claude connector (optional)
+
+Lets Claude create and update leads, follow-ups, projects, project files and proposals in plain words, as the signed-in person and within their role. Set `MCP_SECRET` and `MCP_PUBLIC_URL` in Vercel, redeploy, then add `https://<erp address>/api/mcp` as a custom connector in Claude. Details in [docs/claude-connector.md](docs/claude-connector.md).
+
 ## Local development
 
 ```bash
