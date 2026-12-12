@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
 import { hasRole, type UserRole } from "@/config/roles";
-import { allowedRoles, firebaseApiKey, firebaseProjectId, useEmulators } from "./config";
+import { allowedRoles, firebaseApiKey, firebaseProjectId, emulatorMode } from "./config";
 import { FirestoreRest, type Actor } from "./firestore";
 
 /** Firebase sign-in on the server: checking ID tokens, renewing them from a refresh token, and reading the profile. */
@@ -11,7 +11,7 @@ const JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_acco
 /** Checks a Firebase ID token and returns the uid. Throws if it isn't valid for this project. */
 export async function verifyIdToken(idToken: string): Promise<{ uid: string; email: string }> {
   const projectId = firebaseProjectId();
-  if (useEmulators()) {
+  if (emulatorMode()) {
     // The Auth emulator's tokens aren't signed. Only ever accepted when the app runs against the emulators.
     const p = decodeJwt(idToken);
     return { uid: String(p.user_id ?? p.sub), email: String(p.email ?? "") };
@@ -36,7 +36,7 @@ export async function idTokenFor(refreshToken: string): Promise<Fresh> {
   const hit = cache.get(keyOf(refreshToken));
   if (hit && hit.expiresAt > Date.now() + 60_000) return hit;
 
-  const host = useEmulators() ? "http://127.0.0.1:9099/securetoken.googleapis.com" : "https://securetoken.googleapis.com";
+  const host = emulatorMode() ? "http://127.0.0.1:9099/securetoken.googleapis.com" : "https://securetoken.googleapis.com";
   const res = await fetch(`${host}/v1/token?key=${encodeURIComponent(firebaseApiKey())}`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },

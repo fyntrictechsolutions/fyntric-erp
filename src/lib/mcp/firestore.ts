@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { diff, labelOf, type LogAction } from "@/lib/audit";
-import { firebaseProjectId, useEmulators } from "./config";
+import { firebaseProjectId, emulatorMode } from "./config";
 
 /**
  * Firestore over its REST API, signed in as the person using Claude (their Firebase ID token). The ERP's
@@ -109,7 +109,7 @@ export class FirestoreRest {
   private readonly base: string;
 
   constructor(private readonly idToken: string) {
-    const host = useEmulators() ? "http://127.0.0.1:8080" : "https://firestore.googleapis.com";
+    const host = emulatorMode() ? "http://127.0.0.1:8080" : "https://firestore.googleapis.com";
     this.root = `projects/${firebaseProjectId()}/databases/(default)/documents`;
     this.base = `${host}/v1/${this.root}`;
   }
