@@ -1,5 +1,6 @@
 "use client";
 
+import { SharePdfButton } from "@/components/common/SharePdfButton";
 import { Mail, MessageCircle, Pencil, Printer } from "lucide-react";
 import { SignatoryBar, SignatureBlock } from "@/components/common/Signature";
 import { useRouter } from "next/navigation";
@@ -121,6 +122,7 @@ function EstimateDetail({ id }: { id: string }) {
             <Button variant="secondary" onClick={() => window.print()}>
               <Printer className="size-4" /> Print / PDF
             </Button>
+            <SharePdfButton name={`Quick-estimate-${String(est.estimateNumber ?? est.id)}`} title={`Quick estimate ${String(est.estimateNumber ?? "")}`} />
             <a href={waHref} target="_blank" rel="noreferrer" onClick={markSentIfDraft} className={cn("inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-medium text-foreground hover:bg-tint-strong")}>
               <MessageCircle className="size-4" /> WhatsApp
             </a>

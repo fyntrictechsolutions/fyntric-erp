@@ -8,7 +8,37 @@ const OFFLINE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><met
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
+// Files shared to the installed app from another app (Android's share sheet, see share_target in the
+// manifest). They're kept in a cache on this phone until the person saves them to a project on /projects/shared.
+const SHARED = "shared-files";
+async function receiveShare(request) {
+  try {
+    const form = await request.formData();
+    const files = form.getAll("files").filter((f) => f && typeof f === "object" && "size" in f);
+    const cache = await caches.open(SHARED);
+    for (const key of await cache.keys()) await cache.delete(key);
+    const stamp = Date.now();
+    await Promise.all(
+      files.map((f, i) =>
+        cache.put(
+          `/shared-file/${stamp}-${i}`,
+          new Response(f, { headers: { "Content-Type": f.type || "application/octet-stream", "X-File-Name": encodeURIComponent(f.name || `file-${i + 1}`) } }),
+        ),
+      ),
+    );
+    const note = [form.get("title"), form.get("text"), form.get("url")].filter(Boolean).join(" ").slice(0, 500);
+    return Response.redirect(`/projects/shared?n=${files.length}${note ? `&note=${encodeURIComponent(note)}` : ""}`, 303);
+  } catch {
+    return Response.redirect("/projects/shared?error=1", 303);
+  }
+}
+
 self.addEventListener("fetch", (event) => {
+  const url = new URL(event.request.url);
+  if (event.request.method === "POST" && url.origin === self.location.origin && url.pathname === "/share-target") {
+    event.respondWith(receiveShare(event.request));
+    return;
+  }
   if (event.request.mode !== "navigate") return;
   event.respondWith(fetch(event.request).catch(() => new Response(OFFLINE, { headers: { "Content-Type": "text/html; charset=utf-8" } })));
 });

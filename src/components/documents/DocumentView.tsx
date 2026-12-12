@@ -1,5 +1,6 @@
 "use client";
 
+import { SharePdfButton } from "@/components/common/SharePdfButton";
 import { ArrowDown, ArrowUp, CheckCircle2, CopyPlus, FileCheck2, ImagePlus, Pencil, Plus, Printer, Share2, Trash2, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -107,6 +108,7 @@ function DocumentView({ id }: { id: string }) {
                   <Printer className="size-4" /> Print / PDF
                 </Button>
               )}
+              {!isTemplate && <SharePdfButton name={[d.number, d.title].filter(Boolean).join("-")} title={d.title} />}
               {!isTemplate && canEdit && (
                 <Button variant="secondary" onClick={() => setSharing(true)}>
                   <Share2 className="size-4" /> Share
