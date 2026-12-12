@@ -68,6 +68,7 @@ export async function loadActor(fs: FirestoreRest, uid: string, email: string): 
     extraRoles: Array.isArray(u.extraRoles) ? u.extraRoles.map(String) : [],
     employeeId: typeof u.employeeId === "string" ? u.employeeId : null,
     active: u.active === true,
+    voiceAssistant: u.voiceAssistant === true,
   };
 }
 

@@ -3,6 +3,7 @@
 import { Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { AssistantButton } from "@/components/assistant/AssistantButton";
 import { ChatProvider, useChats } from "@/components/chat/ChatProvider";
 import { cn } from "@/lib/cn";
 import { Sidebar } from "./Sidebar";
@@ -54,6 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
         <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8 print:max-w-none print:p-0">{children}</main>
       </div>
+      <AssistantButton />
     </div>
     </ChatProvider>
   );

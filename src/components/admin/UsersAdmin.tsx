@@ -2,7 +2,7 @@
 
 import { collection, doc } from "firebase/firestore";
 import { loggedUpdate } from "@/lib/audit";
-import { Copy, Mail, MailPlus, MessageCircle, Trash2 } from "lucide-react";
+import { Copy, Mail, MailPlus, MessageCircle, Mic, MicOff, Trash2 } from "lucide-react";
 import { Pencil, Search, ShieldCheck } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
@@ -45,6 +45,45 @@ const CLIENT_FIELD: FieldDefinition = { name: "clientId", label: "Client company
 const EMPLOYEE_FIELD: FieldDefinition = { name: "employeeId", label: "Employee record", type: "reference", reference: { module: "employees", labelField: "fullName" } };
 
 type UsersTab = "members" | "invites" | "roles";
+
+/** Team roles that can be given the voice assistant (it works in the ERP as them, so not clients or investors). */
+const ASSISTANT_ROLES: UserRole[] = ["admin", "project_manager", "hr_manager", "sales", "staff"];
+
+/**
+ * Turns the voice assistant (the mic button, which uses Claude's paid API) on or off for one person, so the
+ * admin decides who can use it and keeps the cost in check.
+ */
+function VoiceSwitch({ user }: { user: UserProfile }) {
+  const [busy, setBusy] = useState(false);
+  const on = user.voiceAssistant === true;
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      await loggedUpdate(doc(db(), "users", user.id), { voiceAssistant: !on, updatedAt: Date.now() });
+    } catch (e) {
+      window.alert(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={toggle}
+      disabled={busy}
+      title={on ? "Voice assistant is on. Click to turn it off." : "Voice assistant is off. Click to turn it on."}
+      className={cn(
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition disabled:opacity-60",
+        on ? "border-brand-500/40 bg-brand-500/10 text-brand-700 dark:text-brand-300" : "border-line text-muted hover:bg-tint-strong",
+      )}
+    >
+      {on ? <Mic className="size-3.5" /> : <MicOff className="size-3.5" />}
+      <span>Assistant {on ? "on" : "off"}</span>
+    </button>
+  );
+}
 
 /** Admin screen: everyone who has signed up, with their role and links to client / employee records. */
 export function UsersAdmin() {
@@ -102,8 +141,12 @@ export function UsersAdmin() {
       )}
 
       <Card className="overflow-hidden">
-        <div className="border-b border-line p-4">
-          <div className="relative sm:w-72">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line p-4">
+          <p className="order-last w-full text-xs text-muted sm:order-none sm:w-auto sm:flex-1">
+            <Mic className="mr-1 inline size-3.5 align-[-2px]" />
+            Assistant on/off: the mic button lets that person ask Claude to work in the ERP for them. Each request is paid for through the Anthropic API, so turn it on only for people who need it.
+          </p>
+          <div className="relative sm:order-first sm:w-72">
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-subtle" aria-hidden />
             <input type="search" className={cn(inputClasses, "pl-9")} placeholder="Search people…" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search users" />
           </div>
@@ -134,6 +177,7 @@ export function UsersAdmin() {
                   ))}
                   <span className="hidden md:inline">Joined {formatDate(u.createdAt)}</span>
                 </div>
+                {ASSISTANT_ROLES.includes(u.role) && u.active && <VoiceSwitch user={u} />}
                 <Button size="sm" variant={u.role === "pending" ? "primary" : "ghost"} onClick={() => setEditing(u)} aria-label={`Edit ${u.displayName}`}>
                   {u.role === "pending" ? "Assign role" : <Pencil className="size-4" />}
                 </Button>
