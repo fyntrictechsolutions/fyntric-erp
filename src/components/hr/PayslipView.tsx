@@ -1,5 +1,6 @@
 "use client";
 
+import { SharePdfButton } from "@/components/common/SharePdfButton";
 import { CheckCircle2, Download, Mail, Pencil, Printer, RotateCcw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -143,6 +144,7 @@ function PayslipView({ id }: { id: string }) {
             <Button variant="secondary" onClick={() => window.print()}>
               <Printer className="size-4" /> Print
             </Button>
+            <SharePdfButton name={payslipFileName(slip).replace(/\.pdf$/, "")} title={`Payslip ${slip.month}`} makePdf={() => payslipPdf(slip, b)} />
             {manages && (
               <>
                 <Button variant="secondary" onClick={() => void doEmail()} disabled={busy !== null}>

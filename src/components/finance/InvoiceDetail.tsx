@@ -1,5 +1,6 @@
 "use client";
 
+import { SharePdfButton } from "@/components/common/SharePdfButton";
 import { HandCoins, Mail, MessageCircle, Pencil, Printer } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -91,6 +92,7 @@ function InvoiceDetail({ id }: { id: string }) {
             <Button variant="secondary" onClick={() => window.print()}>
               <Printer className="size-4" /> Print / PDF
             </Button>
+            <SharePdfButton name={`Invoice-${String(inv.invoiceNumber ?? inv.id)}`} title={`Invoice ${String(inv.invoiceNumber ?? "")}`} />
             <a href={whatsAppHref(client?.phone, text)} target="_blank" rel="noreferrer" className={linkButton}>
               <MessageCircle className="size-4" /> WhatsApp
             </a>
@@ -119,7 +121,7 @@ function InvoiceDetail({ id }: { id: string }) {
           </div>
         </div>
         {message && <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{message}</p>}
-        <p className="mb-4 text-xs text-subtle">WhatsApp and Email open with a summary filled in. To send the full invoice, use Print / PDF, save it as a PDF and attach it.</p>
+        <p className="mb-4 text-xs text-subtle">WhatsApp and Email open with a summary filled in. To send the full invoice as a PDF, use Share PDF and pick WhatsApp (on a phone or the installed app).</p>
       </div>
 
       <SignatoryBar value={inv.signatory} canEdit={access.canEdit(inv)} save={(signatory) => updateRecord("invoices", inv.id, { signatory })} />

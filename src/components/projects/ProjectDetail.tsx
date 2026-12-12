@@ -3,6 +3,7 @@
 import { collection } from "firebase/firestore";
 import { CheckSquare, FolderOpen, KanbanSquare, Pencil, Timer } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { markOpened } from "@/lib/recentOpens";
 import { useProfile } from "@/components/auth/AuthProvider";
 import { BackLink, Loading, NotFound, RecordFields, Tabs, WithRecordId } from "@/components/common/DetailShell";
@@ -56,7 +57,9 @@ function ProjectDetail({ id }: { id: string }) {
   useEffect(() => {
     if (project) markOpened(profile.id, "projects", id).catch(() => undefined);
   }, [Boolean(project), profile.id, id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [tab, setTab] = useState<Tab>("summary");
+  // "?tab=assets" opens a tab directly (e.g. after saving a shared file).
+  const askedTab = useSearchParams().get("tab");
+  const [tab, setTab] = useState<Tab>((["summary", "tasks", "assets", "checklist", "documents"] as const).find((t) => t === askedTab) ?? "summary");
   const [editing, setEditing] = useState(false);
   const seesWork = SEES_WORK.some((r) => hasRole(profile, r));
   const tasks = useSub<ProjectTask>(id, "tasks", seesWork);

@@ -1,5 +1,6 @@
 "use client";
 
+import { SharePdfButton } from "@/components/common/SharePdfButton";
 import { FileText, Mail, MessageCircle, Pencil, Printer } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -102,6 +103,7 @@ function PaymentDetail({ id }: { id: string }) {
             <Button variant="secondary" onClick={() => window.print()}>
               <Printer className="size-4" /> Print / PDF
             </Button>
+            <SharePdfButton name={`${received ? "Receipt" : "Payment"}-${no}`} title={`${received ? "Receipt" : "Payment"} ${no}`} />
             <a href={whatsAppHref(party?.phone, text)} target="_blank" rel="noreferrer" className={linkButton}>
               <MessageCircle className="size-4" /> WhatsApp
             </a>

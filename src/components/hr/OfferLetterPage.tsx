@@ -1,5 +1,6 @@
 "use client";
 
+import { SharePdfButton } from "@/components/common/SharePdfButton";
 import { Printer } from "lucide-react";
 import { useProfile } from "@/components/auth/AuthProvider";
 import { BackLink, Loading, NotFound, WithRecordId } from "@/components/common/DetailShell";
@@ -27,9 +28,12 @@ function OfferView({ id }: { id: string }) {
     <div className="animate-fade-up">
       <div className="mb-4 flex items-center justify-between print:hidden">
         <BackLink href={`/hr/hiring/view?id=${id}`} label={String(c.fullName ?? "Candidate")} />
-        <Button variant="secondary" onClick={() => window.print()}>
-          <Printer className="size-4" /> Print / PDF
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="secondary" onClick={() => window.print()}>
+            <Printer className="size-4" /> Print / PDF
+          </Button>
+          <SharePdfButton name={`Offer-letter-${String(c.fullName ?? "candidate")}`} title={`Offer letter for ${String(c.fullName ?? "")}`} />
+        </div>
       </div>
       <SignatoryBar
         value={offer.signatory}
