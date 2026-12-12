@@ -1,153 +1,30 @@
-import { leadsModule } from "@/config/modules/crm";
 import { docNumber } from "@/config/modules/options";
-import { projectsModule } from "@/config/modules/projects";
-import { FOLLOWUP_STATUS } from "@/config/modules/sales";
-import { DEFAULT_BUSINESS, DEFAULT_LISTS } from "@/config/settingsDefaults";
+import { DEFAULT_LISTS } from "@/config/settingsDefaults";
 import { aiPrompt, parseProposalJson } from "@/lib/proposalJson";
 import { KINDS, type Party } from "@/lib/salesDocs";
-import { storageBucket, TIME_ZONE, useEmulators } from "./config";
-import { FirestoreRest, newId, stamp, type Actor, type Data } from "./firestore";
+import { newId, stamp, type Data } from "./firestore";
+import {
+  companyName, createLogged, DATE, decodeFile, FOLLOWUP_STATUSES, has, LEAD_STAGES, leadSummary, local, matches, mustGet, need, newest,
+  oneOf, pick, PROJECT_PRIORITIES, PROJECT_STATUSES, projectSummary, readableProjects, str, TIME, updateLogged, uploadToStorage, type Tool,
+} from "./toolkit";
+import { CHAT_TOOLS } from "./tools-chat";
+import { CRM_TOOLS } from "./tools-crm";
+import { MONEY_TOOLS } from "./tools-money";
+import { PEOPLE_TOOLS } from "./tools-people";
+import { WORK_TOOLS } from "./tools-work";
+
+export type { Tool, ToolContext } from "./toolkit";
 
 /**
  * What Claude can do in the ERP. Each tool mirrors what the app's own screens write (same fields, same
  * follow-up on a new lead, same activity log entry), and runs as the signed-in person, so firestore.rules decide.
+ * Leads, follow-ups, projects and proposals are here; the rest are grouped in tools-crm.ts (convert, documents),
+ * tools-work.ts (tasks, checklist, attendance, leave, daily summary), tools-money.ts (estimates, invoices,
+ * payments, recurring, expenses) and tools-people.ts (hiring).
  *
- * Deliberately left out of this first set: deleting anything, converting a lead to a client, invoices,
- * payments, payroll and HR. Add tools here one at a time.
+ * Chat (tools-chat.ts) reads and sends only in the person's own chats. Still left out on purpose: deleting anything,
+ * sending documents or emails to a client, payroll and salaries.
  */
-
-export interface ToolContext {
-  fs: FirestoreRest;
-  actor: Actor;
-  /** Lets the tool use a fresh ID token for Storage uploads. */
-  idToken: string;
-  origin: string;
-}
-
-type JsonSchema = Record<string, unknown>;
-
-export interface Tool {
-  name: string;
-  title: string;
-  description: string;
-  inputSchema: JsonSchema;
-  annotations: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; openWorldHint?: boolean };
-  run: (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>;
-}
-
-// ---------- Helpers ----------
-
-const optionsOf = (fields: { name: string; options?: { value: string }[] }[], name: string) =>
-  (fields.find((f) => f.name === name)?.options ?? []).map((o) => o.value);
-
-const LEAD_STAGES = optionsOf(leadsModule.fields, "stage");
-const PROJECT_STATUSES = optionsOf(projectsModule.fields, "status");
-const PROJECT_PRIORITIES = optionsOf(projectsModule.fields, "priority");
-const FOLLOWUP_STATUSES = FOLLOWUP_STATUS.map((o) => o.value);
-
-const DATE = { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "YYYY-MM-DD" };
-const TIME = { type: "string", pattern: "^\\d{2}:\\d{2}$", description: "HH:MM, 24-hour, India time" };
-
-/** Today and the current time where the team works (the server runs in UTC). */
-function local(): { date: string; time: string } {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-      .formatToParts(new Date())
-      .map((p) => [p.type, p.value]),
-  );
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
-}
-
-const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-const has = (args: Record<string, unknown>, key: string) => args[key] !== undefined && args[key] !== null;
-
-function need(args: Record<string, unknown>, key: string): string {
-  const v = str(args[key]);
-  if (!v) throw new Error(`"${key}" is required.`);
-  return v;
-}
-
-function oneOf(value: unknown, allowed: string[], field: string): string {
-  const v = str(value);
-  if (!allowed.includes(v)) throw new Error(`"${field}" must be one of: ${allowed.join(", ")}.`);
-  return v;
-}
-
-/** Only the given keys, without undefined. */
-function pick(args: Record<string, unknown>, keys: string[]): Data {
-  return Object.fromEntries(keys.filter((k) => has(args, k)).map((k) => [k, typeof args[k] === "string" ? (args[k] as string).trim() : args[k]]));
-}
-
-function matches(record: Data, fields: string[], q: string): boolean {
-  if (!q) return true;
-  const needle = q.toLowerCase();
-  return fields.some((f) => {
-    const v = record[f];
-    return (Array.isArray(v) ? v.join(" ") : String(v ?? "")).toLowerCase().includes(needle);
-  });
-}
-
-const newest = (a: Data, b: Data) => Number(b.updatedAt ?? b.createdAt ?? 0) - Number(a.updatedAt ?? a.createdAt ?? 0);
-const when = (ms: unknown) => (typeof ms === "number" && ms > 0 ? new Date(ms).toISOString() : null);
-
-async function mustGet(fs: FirestoreRest, path: string, what: string) {
-  const doc = await fs.get(path);
-  if (!doc) throw new Error(`No ${what} with id ${path.split("/").pop()}.`);
-  return doc;
-}
-
-const leadSummary = (l: Data & { id: string }, origin: string) => ({
-  id: l.id,
-  name: l.name,
-  company: l.company ?? null,
-  phone: l.phone ?? null,
-  email: l.email ?? null,
-  stage: l.stage,
-  estimatedValue: l.estimatedValue ?? null,
-  service: l.service ?? null,
-  updatedAt: when(l.updatedAt),
-  link: `${origin}/crm/leads/view?id=${l.id}`,
-});
-
-const projectSummary = (p: Data & { id: string }, origin: string) => ({
-  id: p.id,
-  name: p.name,
-  code: p.code ?? null,
-  client: p.clientIdLabel ?? null,
-  manager: p.managerIdLabel ?? null,
-  status: p.status,
-  priority: p.priority ?? null,
-  dueDate: p.dueDate ?? null,
-  progress: p.progress ?? null,
-  link: `${origin}/projects/view?id=${p.id}`,
-});
-
-/** Writes a new record (at `path`, a collection or sub-collection) plus its activity log entry, all or nothing. */
-async function createLogged(ctx: ToolContext, path: string, data: Data, opts: { employeeId?: boolean } = {}) {
-  const id = newId();
-  const record = { ...data, ...stamp(ctx.actor, opts) };
-  await ctx.fs.commit([
-    ctx.fs.create(`${path}/${id}`, record),
-    ctx.fs.log(ctx.actor, { action: "create", module: path.split("/").pop()!, recordId: id, before: null, after: record }),
-  ]);
-  return { id, record };
-}
-
-/** Changes some fields of a record plus its activity log entry. Ownership fields are never touched. */
-async function updateLogged(ctx: ToolContext, collection: string, id: string, before: Data, patch: Data) {
-  for (const k of ["id", "userId", "userName", "employeeId", "createdBy", "createdAt"]) delete patch[k];
-  const change = { ...patch, updatedAt: Date.now() };
-  await ctx.fs.commit([
-    ctx.fs.patch(`${collection}/${id}`, change),
-    ctx.fs.log(ctx.actor, { action: "update", module: collection, recordId: id, before, after: { ...before, ...change } }),
-  ]);
-  return { ...before, ...change };
-}
-
-async function companyName(fs: FirestoreRest): Promise<string> {
-  const business = await fs.get("settings/business").catch(() => null);
-  return str(business?.name) || DEFAULT_BUSINESS.name;
-}
 
 // ---------- Tools ----------
 
@@ -163,7 +40,7 @@ const leadFields = {
   notes: { type: "string" },
 };
 
-export const TOOLS: Tool[] = [
+const CORE_TOOLS: Tool[] = [
   {
     name: "whoami",
     title: "Who am I in the ERP",
@@ -264,7 +141,7 @@ export const TOOLS: Tool[] = [
     name: "update_lead",
     title: "Update a lead",
     description:
-      "Changes a lead's details or stage (for example: mark as contacted, add an address, update the phone). Only the fields given change. `appendNote` adds a dated line to the notes instead of replacing them. Marking a lead won does not create a client: that stays in the app (Convert to client).",
+      "Changes a lead's details or stage (for example: mark as contacted, add an address, update the phone). Only the fields given change. `appendNote` adds a dated line to the notes instead of replacing them. Marking a lead won does not create a client: use convert_lead_to_client for that.",
     inputSchema: {
       type: "object",
       properties: { leadId: { type: "string" }, ...leadFields, stage: { type: "string", enum: LEAD_STAGES }, appendNote: { type: "string" } },
@@ -365,8 +242,9 @@ export const TOOLS: Tool[] = [
       properties: { query: { type: "string" }, status: { type: "string", enum: PROJECT_STATUSES }, limit: { type: "integer", minimum: 1, maximum: 50, default: 20 } },
     },
     annotations: { readOnlyHint: true },
-    run: async (args, { fs, origin }) => {
-      const all = await fs.list("projects", has(args, "status") ? { where: [["status", "==", oneOf(args.status, PROJECT_STATUSES, "status")]] } : {});
+    run: async (args, ctx) => {
+      const { origin } = ctx;
+      const all = await readableProjects(ctx, has(args, "status") ? [["status", "==", oneOf(args.status, PROJECT_STATUSES, "status")]] : []);
       const found = all.filter((p) => matches(p, ["name", "code", "clientIdLabel", "managerIdLabel", "teamIdsLabel"], str(args.query))).sort(newest);
       return { count: found.length, projects: found.slice(0, Number(args.limit) || 20).map((p) => projectSummary(p, origin)) };
     },
@@ -472,23 +350,11 @@ export const TOOLS: Tool[] = [
     run: async (args, ctx) => {
       const projectId = need(args, "projectId");
       await mustGet(ctx.fs, `projects/${projectId}`, "project");
-      const bytes = Buffer.from(need(args, "contentBase64"), "base64");
-      if (!bytes.length) throw new Error("The file is empty.");
-      if (bytes.length > 3 * 1024 * 1024) throw new Error("Files over 3 MB can't go through Claude. Upload it in the app instead.");
-      const original = need(args, "fileName");
-      const fileName = original.replace(/[^\w.\- ()]+/g, "_").slice(-120) || "file";
-      const mime = str(args.mimeType) || "application/octet-stream";
+      const { bytes, original, fileName, mime } = decodeFile(args, 3 * 1024 * 1024);
       const id = newId();
       const path = `projects/${projectId}/${id}/${fileName}`;
       // Same place and rules as the app's uploads (storage.rules: projects/{projectId}/{assetId}/{name}).
-      const host = useEmulators() ? "http://127.0.0.1:9199" : "https://firebasestorage.googleapis.com";
-      const res = await fetch(`${host}/v0/b/${storageBucket()}/o?name=${encodeURIComponent(path)}`, {
-        method: "POST",
-        headers: { Authorization: `Firebase ${ctx.idToken}`, "Content-Type": mime },
-        body: new Uint8Array(bytes),
-        cache: "no-store",
-      });
-      if (!res.ok) throw new Error(res.status === 403 ? "Storage refused the file: your role may not add files to this project." : `Storage refused the file (${res.status}).`);
+      await uploadToStorage(ctx, path, bytes, mime);
       const asset = { kind: "file", title: original, path, fileName, mime, size: bytes.length, adminOnly: false, ...stamp(ctx.actor, { employeeId: false }) };
       await ctx.fs.commit([ctx.fs.create(`projects/${projectId}/assets/${id}`, asset), ctx.fs.log(ctx.actor, { action: "create", module: "assets", recordId: id, before: null, after: asset })]);
       return { uploaded: fileName, size: bytes.length, link: `${ctx.origin}/projects/view?id=${projectId}` };
@@ -569,5 +435,7 @@ export const TOOLS: Tool[] = [
     },
   },
 ];
+
+export const TOOLS: Tool[] = [...CORE_TOOLS, ...CRM_TOOLS, ...WORK_TOOLS, ...MONEY_TOOLS, ...PEOPLE_TOOLS, ...CHAT_TOOLS];
 
 export const TOOLS_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));

@@ -5,9 +5,9 @@ import { ROLES, type Role } from "@/config/roles";
  * nothing secret is in the code. See docs/claude-connector.md.
  */
 
-/** Roles that may connect Claude. Default: admins, project managers and sales staff. */
+/** Roles that may connect Claude. Default: the whole team (admin, project managers, HR, sales and other staff). */
 export function allowedRoles(): Role[] {
-  const raw = process.env.MCP_ALLOWED_ROLES || "admin,project_manager,sales";
+  const raw = process.env.MCP_ALLOWED_ROLES || "admin,project_manager,hr_manager,sales,staff";
   return raw
     .split(",")
     .map((r) => r.trim())
@@ -47,4 +47,4 @@ export const firebaseProjectId = () => process.env.NEXT_PUBLIC_FIREBASE_PROJECT_
 export const firebaseApiKey = () => process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "";
 export const storageBucket = () =>
   process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || (firebaseProjectId() ? `${firebaseProjectId()}.firebasestorage.app` : "");
-export const useEmulators = () => process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true";
+export const emulatorMode = () => process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true";

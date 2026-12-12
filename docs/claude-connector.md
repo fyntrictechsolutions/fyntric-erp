@@ -29,30 +29,80 @@ Claude ──(MCP over HTTPS, Bearer token)──> /api/mcp ──(Firestore RES
 - **No new packages.** The MCP protocol part is small (initialize, tools/list, tools/call) and is in
   `src/lib/mcp/rpc.ts`; `jose` was already a dependency.
 
-## Tools in this first set
+## Tools
 
-| Tool | Does | Asks Claude to confirm? |
+Read-only tools only look. "Writes" tools change records (each one goes to the activity log). Nothing deletes,
+and nothing is sent to a client or emailed.
+
+**Me and the day**
+
+| Tool | Does | |
 | --- | --- | --- |
 | `whoami` | Which ERP account and role Claude is acting as | Read only |
-| `find_leads`, `get_lead` | Search leads; one lead with its follow-ups | Read only |
-| `create_lead` | New lead (+ its introduction call follow-up) | Writes |
-| `update_lead` | Stage, contact details, address, value, services, notes (or add a dated note) | Writes |
-| `add_followup`, `update_followup` | Schedule a call/meeting; mark done with summary, missed or rescheduled | Writes |
-| `find_clients`, `find_projects` | Search clients and projects (to get ids) | Read only |
-| `create_project`, `update_project` | New project; status, priority, dates, budget, description | Writes |
-| `add_project_note` | Note under the project's Files & notes | Writes |
-| `upload_project_file` | File (up to 3 MB, base64) under the project's Files & notes | Writes |
-| `get_proposal_format` | The fyntric-proposal JSON instructions and example (`aiPrompt()`) | Read only |
-| `create_sow_from_json` | Draft proposal / SOW linked to a lead, client or project. Stays a draft; nothing is sent | Writes |
+| `daily_summary` | Your check-in, follow-ups due today and overdue, tasks overdue or due soon (yours, or all for admins/PMs), invoices overdue or due this week, recurring charges due in 14 days, leave waiting for approval, who's in today. Each part only if the role can see it | Read only |
+| `my_day` | Today's check-in, breaks and hours | Read only |
+| `check_in`, `take_break`, `resume_work`, `check_out` | Same as the check-in card, always at the current time (corrections stay with admins/PMs in the app) | Writes |
+| `apply_leave`, `find_leave_requests` | Ask for leave; list your own (HR/admin see everyone's) | Writes / read |
+| `review_leave` | HR/admin approve or reject a pending request, with a note | Writes |
 
-Left out on purpose for now: **any delete**, convert lead to client, invoices, payments, payroll and HR. Add them
-one at a time in `src/lib/mcp/tools.ts`. Anything that deletes, sends to a client or moves money should only be
-added with `destructiveHint: true` and kept on "Needs approval" in Claude.
+**Sales**
+
+| Tool | Does | |
+| --- | --- | --- |
+| `find_leads`, `get_lead` | Search leads; one lead with its follow-ups | Read only |
+| `create_lead`, `update_lead` | New lead (+ its introduction call); stage, details, notes | Writes |
+| `add_followup`, `update_followup` | Schedule a call/meeting; mark done, missed or rescheduled | Writes |
+| `convert_lead_to_client` | As Convert to client: makes the client, marks the lead won, moves its documents to the client | Writes |
+| `find_clients` | Search clients | Read only |
+| `find_products` | The price list, for estimate and invoice lines | Read only |
+| `create_quick_estimate`, `update_estimate_status` | Draft quick estimate with one-time / yearly / monthly lines and a discount per group; mark sent, approved… | Writes |
+| `get_proposal_format`, `create_sow_from_json` | Draft proposal / SOW from the fyntric-proposal JSON | Read / writes |
+| `find_documents` | A lead's, client's or project's documents, quick estimates and invoices | Read only |
+| `mark_document_accepted` | Proposal accepted / NDA or agreement signed: by whom, when, optional signed scan (PDF or image, 5 MB) | Writes |
+
+**Money**
+
+| Tool | Does | |
+| --- | --- | --- |
+| `find_invoices`, `get_invoice` | Search invoices, unpaid or due within N days; one invoice with lines and payments | Read only |
+| `create_invoice` | **Draft** invoice: own lines, or from a quick estimate (one-time lines; yearly/monthly lines go to Recurring billing from `recurringFirstDue`), or the next period of a recurring charge (moves its next date on) | Writes |
+| `record_payment` | Money received against an invoice; updates paid, balance and status. Can't exceed the balance due | Writes (money) |
+| `find_recurring_charges` | AMC, hosting… with next billing date | Read only |
+| `record_expense`, `find_expenses` | Expense / claim (pending until approved); admins can say who paid | Writes / read |
+
+**Projects**
+
+| Tool | Does | |
+| --- | --- | --- |
+| `find_projects`, `create_project`, `update_project` | Search (Other Staff: their team's projects), create, update | Read / writes |
+| `add_project_note`, `upload_project_file` | Note or file (3 MB) under Files & notes | Writes |
+| `find_team_members` | Employees, to assign tasks | Read only |
+| `list_project_tasks`, `add_project_task`, `update_project_task` | Task planner: list, add (assign, due date), move between columns. Team members move only their own tasks. Project progress follows | Read / writes |
+| `get_delivery_checklist`, `add_checklist_items`, `tick_checklist_item` | Delivery checklist | Read / writes |
+
+**Hiring**
+
+| Tool | Does | |
+| --- | --- | --- |
+| `find_candidates` | Search candidates (HR/admin) | Read only |
+| `upload_signed_offer_letter` | Signed offer letter (PDF or image, 0.7 MB, like the app) under Signed offer letter on the candidate's page | Writes |
+
+**Chat** (only the person's own chats; Claude can never see anyone else's)
+
+| Tool | Does | |
+| --- | --- | --- |
+| `list_my_chats` | Your direct chats and groups, newest first, with the last message and unread flag | Read only |
+| `read_chat` | Messages of one of your chats (by id, person's name or group name). Doesn't mark them read in the app | Read only |
+| `send_chat_message` | Sends a text message as you, in a chat or as a direct message to a colleague (starts the chat if needed), with the usual notification | Writes |
+
+Still left out on purpose: **any delete**, sending documents or emails to a client, payroll and salaries. Add tools in
+`src/lib/mcp/tools*.ts`. Anything that deletes, sends to a client or moves money should be added with care and kept
+on "Needs approval" in Claude.
 
 There is no orders module in this ERP. "Place an order" belongs to the Oval Farms ERP, which would get its own
 connector the same way.
 
-Where Claude's connector settings let you choose per tool (allow, ask first, or off), the recommended start is: read-only tools on Always allow, every write tool on Needs approval until you trust it.
+Where Claude's connector settings let you choose per tool (allow, ask first, or off), the recommended start is: read-only tools on Always allow, every write tool on Needs approval until you trust it. Keep `record_payment` and `send_chat_message` on Needs approval.
 
 ## Setup (once)
 
@@ -62,7 +112,7 @@ Where Claude's connector settings let you choose per tool (allow, ask first, or 
    | --- | --- |
    | `MCP_SECRET` | A long random string, e.g. `openssl rand -base64 48`. Mark it **Sensitive**. Changing it signs everyone out of Claude. |
    | `MCP_PUBLIC_URL` | The ERP's address, e.g. `https://erp.fyntrictech.co.in` |
-   | `MCP_ALLOWED_ROLES` | Optional. Default `admin,project_manager,sales` |
+   | `MCP_ALLOWED_ROLES` | Optional. Default `admin,project_manager,hr_manager,sales,staff` (the whole team; clients, investors and viewers can't connect). The rules still decide what each role can do |
    | `MCP_TOKENS_NOT_BEFORE` | Optional. A unix time: tokens issued before it stop working (sign everyone out of Claude at once) |
    | `MCP_TIME_ZONE` | Optional. Default `Asia/Kolkata` |
 
@@ -98,7 +148,13 @@ src/app/api/mcp/oauth/register           Client registration (Claude registers i
 src/app/api/mcp/oauth/authorize          Checks the sign-in from the Allow page, issues the one-time code
 src/app/api/mcp/oauth/token              Code and refresh-token exchange
 src/app/mcp/authorize/page.tsx           "Allow Claude" page (components/mcp/AuthorizeClaude.tsx)
-src/lib/mcp/tools.ts                     The tools
+src/lib/mcp/tools.ts                     Leads, follow-ups, projects, proposals (and the full list)
+src/lib/mcp/tools-crm.ts                 Convert lead, documents, mark accepted
+src/lib/mcp/tools-work.ts                Tasks, checklist, attendance, leave, daily summary
+src/lib/mcp/tools-money.ts               Products, quick estimates, invoices, payments, recurring, expenses
+src/lib/mcp/tools-people.ts              Hiring: candidates, signed offer letter
+src/lib/mcp/tools-chat.ts                Chat: list, read, send (own chats only)
+src/lib/mcp/toolkit.ts                   Shared helpers (find, log, Storage upload)
 src/lib/mcp/rpc.ts                       MCP JSON-RPC handling
 src/lib/mcp/firestore.ts                 Firestore REST client, write builders, activity log entry
 src/lib/mcp/firebaseUser.ts              ID token checks, refresh, profile and role check

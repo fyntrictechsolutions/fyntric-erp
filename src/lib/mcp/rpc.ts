@@ -7,13 +7,15 @@ import { TOOLS, TOOLS_BY_NAME, type ToolContext } from "./tools";
  */
 
 const SUPPORTED_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
-const SERVER_INFO = { name: "fyntric-erp", title: "Fyntric ERP", version: "0.1.0" };
+const SERVER_INFO = { name: "fyntric-erp", title: "Fyntric ERP", version: "0.2.0" };
 
-const INSTRUCTIONS = `Tools for Fyntric ERP, the company's own ERP (leads, follow-ups, clients, projects, proposals).
+const INSTRUCTIONS = `Tools for Fyntric ERP, the company's own ERP: leads, follow-ups, clients, projects (tasks, delivery checklist, files), proposals and documents, quick estimates, invoices, payments, recurring billing, expenses, attendance, leave and hiring.
 Every action runs as the signed-in person and their ERP role decides what's allowed; each change is recorded in the ERP's activity log.
-Before changing a record, find it first (find_leads, find_clients, find_projects) and use its id. If more than one record fits what the person said, ask which one.
+Before changing a record, find it first (find_leads, find_clients, find_projects, find_invoices, find_team_members, find_candidates…) and use its id. If more than one record fits what the person said, ask which one.
 Dates are YYYY-MM-DD and times HH:MM in India time. Amounts are INR.
-For a proposal or SOW, call get_proposal_format first, write the JSON in that format, then create_sow_from_json. It stays a draft in the ERP.`;
+For "what's on today" or a morning check, use daily_summary.
+For a proposal or SOW, call get_proposal_format first, write the JSON in that format, then create_sow_from_json. It stays a draft in the ERP.
+Invoices are created as drafts. Confirm the amount, date and invoice with the person before record_payment, and ask before check_out or review_leave.`;
 
 interface RpcRequest {
   jsonrpc: "2.0";
