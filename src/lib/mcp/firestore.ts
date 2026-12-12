@@ -102,6 +102,8 @@ export interface Actor {
   extraRoles: string[];
   employeeId: string | null;
   active: boolean;
+  /** An admin turned on the in-app voice assistant for this person (users/{uid}.voiceAssistant). */
+  voiceAssistant?: boolean;
 }
 
 export class FirestoreRest {

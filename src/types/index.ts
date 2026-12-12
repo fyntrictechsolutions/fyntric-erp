@@ -17,6 +17,8 @@ export interface UserProfile {
   employeeIdLabel?: string;
   /** For investors (and admins who invest): their investor ID, e.g. "FTI-001", given on their first investment. */
   investorNo?: string;
+  /** Admins turn the in-app voice assistant (Claude) on for chosen people, to control its cost. */
+  voiceAssistant?: boolean;
   active: boolean;
   createdAt?: number;
   updatedAt?: number;
