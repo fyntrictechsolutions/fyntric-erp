@@ -7,6 +7,7 @@ import {
   companyName, createLogged, DATE, decodeFile, FOLLOWUP_STATUSES, has, LEAD_STAGES, leadSummary, local, matches, mustGet, need, newest,
   oneOf, pick, PROJECT_PRIORITIES, PROJECT_STATUSES, projectSummary, readableProjects, str, TIME, updateLogged, uploadToStorage, type Tool,
 } from "./toolkit";
+import { CHAT_TOOLS } from "./tools-chat";
 import { CRM_TOOLS } from "./tools-crm";
 import { MONEY_TOOLS } from "./tools-money";
 import { PEOPLE_TOOLS } from "./tools-people";
@@ -21,7 +22,8 @@ export type { Tool, ToolContext } from "./toolkit";
  * tools-work.ts (tasks, checklist, attendance, leave, daily summary), tools-money.ts (estimates, invoices,
  * payments, recurring, expenses) and tools-people.ts (hiring).
  *
- * Still left out on purpose: deleting anything, sending anything to a client, payroll and salaries.
+ * Chat (tools-chat.ts) reads and sends only in the person's own chats. Still left out on purpose: deleting anything,
+ * sending documents or emails to a client, payroll and salaries.
  */
 
 // ---------- Tools ----------
@@ -434,6 +436,6 @@ const CORE_TOOLS: Tool[] = [
   },
 ];
 
-export const TOOLS: Tool[] = [...CORE_TOOLS, ...CRM_TOOLS, ...WORK_TOOLS, ...MONEY_TOOLS, ...PEOPLE_TOOLS];
+export const TOOLS: Tool[] = [...CORE_TOOLS, ...CRM_TOOLS, ...WORK_TOOLS, ...MONEY_TOOLS, ...PEOPLE_TOOLS, ...CHAT_TOOLS];
 
 export const TOOLS_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));

@@ -87,14 +87,22 @@ and nothing is sent to a client or emailed.
 | `find_candidates` | Search candidates (HR/admin) | Read only |
 | `upload_signed_offer_letter` | Signed offer letter (PDF or image, 0.7 MB, like the app) under Signed offer letter on the candidate's page | Writes |
 
-Still left out on purpose: **any delete**, sending anything to a client, payroll and salaries. Add tools in
+**Chat** (only the person's own chats; Claude can never see anyone else's)
+
+| Tool | Does | |
+| --- | --- | --- |
+| `list_my_chats` | Your direct chats and groups, newest first, with the last message and unread flag | Read only |
+| `read_chat` | Messages of one of your chats (by id, person's name or group name). Doesn't mark them read in the app | Read only |
+| `send_chat_message` | Sends a text message as you, in a chat or as a direct message to a colleague (starts the chat if needed), with the usual notification | Writes |
+
+Still left out on purpose: **any delete**, sending documents or emails to a client, payroll and salaries. Add tools in
 `src/lib/mcp/tools*.ts`. Anything that deletes, sends to a client or moves money should be added with care and kept
 on "Needs approval" in Claude.
 
 There is no orders module in this ERP. "Place an order" belongs to the Oval Farms ERP, which would get its own
 connector the same way.
 
-Where Claude's connector settings let you choose per tool (allow, ask first, or off), the recommended start is: read-only tools on Always allow, every write tool on Needs approval until you trust it. Keep `record_payment` on Needs approval.
+Where Claude's connector settings let you choose per tool (allow, ask first, or off), the recommended start is: read-only tools on Always allow, every write tool on Needs approval until you trust it. Keep `record_payment` and `send_chat_message` on Needs approval.
 
 ## Setup (once)
 
@@ -145,6 +153,7 @@ src/lib/mcp/tools-crm.ts                 Convert lead, documents, mark accepted
 src/lib/mcp/tools-work.ts                Tasks, checklist, attendance, leave, daily summary
 src/lib/mcp/tools-money.ts               Products, quick estimates, invoices, payments, recurring, expenses
 src/lib/mcp/tools-people.ts              Hiring: candidates, signed offer letter
+src/lib/mcp/tools-chat.ts                Chat: list, read, send (own chats only)
 src/lib/mcp/toolkit.ts                   Shared helpers (find, log, Storage upload)
 src/lib/mcp/rpc.ts                       MCP JSON-RPC handling
 src/lib/mcp/firestore.ts                 Firestore REST client, write builders, activity log entry
