@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:unit": "node --test tests/employee-match.test.mjs",
     "test:rules": "firebase emulators:exec --only firestore,auth,storage --project demo-fyntric \"node --test tests/firestore-rules.test.mjs\"",
     "emulators": "firebase emulators:start --project demo-fyntric",
     "seed:demo": "node scripts/seed-demo.mjs"

@@ -1,9 +1,10 @@
-import { doc, getDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { loggedDelete, loggedSet, loggedUpdate } from "@/lib/audit";
 import { EMPLOYEE_ROLES, type Role, type UserRole } from "@/config/roles";
 import { db } from "@/lib/firebase";
 import { todayISO } from "@/lib/format";
-import { createRecord } from "@/lib/records";
+import { createRecord, updateRecord } from "@/lib/records";
+import { emailVariants, employeeFillPatch, matchEmployeesByEmail, type EmployeeLike } from "@/lib/employeeMatch";
 import type { UserProfile } from "@/types";
 
 /** An invitation waiting for someone to sign in, stored at invites/{email in lower case}. */
@@ -115,4 +116,42 @@ export async function employeeLinkOnApproval(user: UserProfile, admin: UserProfi
   }
   if (invite.exists()) await loggedDelete(invite.ref);
   return { employeeId: link.id, employeeIdLabel: link.label };
+}
+
+/**
+ * Active employees whose email or sign-in email matches, ignoring case and spaces. Firestore only matches
+ * exact strings, so it looks up the lower-case email and the email as stored, then compares in lower case.
+ */
+export async function findEmployeesByEmail(email: string): Promise<EmployeeLike[]> {
+  const variants = emailVariants(email);
+  if (variants.length === 0) return [];
+  const col = collection(db(), "employees");
+  const [byEmail, byAccount] = await Promise.all([
+    getDocs(query(col, where("email", "in", variants))),
+    getDocs(query(col, where("accountEmail", "in", variants))),
+  ]);
+  const all = [...byEmail.docs, ...byAccount.docs].map((d) => ({ id: d.id, ...d.data() }) as EmployeeLike);
+  return matchEmployeesByEmail(all, email);
+}
+
+/**
+ * Links a hired candidate to an employee record that already exists, instead of creating a new one.
+ * Fills only the employee's empty fields; never touches attendance, payroll, code, status or sign-in.
+ * The candidate keeps the link in hiredEmployeeId (employeeId on a record is its owner and can't change).
+ */
+export async function linkCandidateToEmployee(
+  candidate: { id: string; convertedAt?: unknown },
+  employee: EmployeeLike,
+  details: Record<string, unknown>,
+  by: UserProfile,
+): Promise<void> {
+  const patch = employeeFillPatch(employee, details, candidate.id);
+  if (Object.keys(patch).length > 0) await updateRecord("employees", employee.id, patch);
+  await updateRecord("candidates", candidate.id, {
+    stage: "hired",
+    hiredEmployeeId: employee.id,
+    convertedAt: typeof candidate.convertedAt === "number" ? candidate.convertedAt : Date.now(),
+    convertedBy: by.displayName,
+    linkedExisting: true,
+  });
 }
