@@ -12,6 +12,8 @@ import {
   addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, query, serverTimestamp, setDoc, Timestamp, updateDoc, where,
 } from "firebase/firestore";
 
+import { decideLink, emailVariants, employeeFillPatch, employeeLabel, matchEmployeesByEmail } from "../src/lib/employeeMatch.ts";
+
 const PROJECT = "demo-fyntric";
 process.env.FIRESTORE_EMULATOR_HOST ??= "127.0.0.1:8080";
 process.env.FIREBASE_AUTH_EMULATOR_HOST ??= "127.0.0.1:9099";
@@ -189,8 +191,62 @@ describe("hiring, salaries and exits", () => {
     const hr = users.hr_manager;
     assert.equal(await allowed(setDoc(doc(hr.db, "invites", "hire@test.dev"), { email: "hire@test.dev", role: "staff" })), true);
     assert.equal(await allowed(setDoc(doc(hr.db, "invites", "boss@test.dev"), { email: "boss@test.dev", role: "admin" })), false);
-    const emp = await addDoc(collection(hr.db, "employees"), { fullName: "Hire", userId: hr.uid });
+    const emp = await addDoc(collection(hr.db, "employees"), { fullName: "Hire", designation: "Dev", userId: hr.uid });
     assert.equal(await allowed(updateDoc(doc(hr.db, "employees", emp.id), { designation: "CEO" })), false);
+    assert.equal(await allowed(updateDoc(doc(hr.db, "employees", emp.id), { fullName: "Renamed" })), false);
+  });
+});
+
+describe("linking a hire to an existing employee", () => {
+  // Same lookup as findEmployeesByEmail in src/lib/team.ts, run as HR against the emulator.
+  async function lookup(db, email) {
+    const col = collection(db, "employees");
+    const variants = emailVariants(email);
+    const [a, b] = await Promise.all([
+      getDocs(query(col, where("email", "in", variants))),
+      getDocs(query(col, where("accountEmail", "in", variants))),
+    ]);
+    return decideLink(matchEmployeesByEmail([...a.docs, ...b.docs].map((d) => ({ id: d.id, ...d.data() })), email));
+  }
+  const tag = Date.now();
+
+  test("one match: HR finds the record by email in any case and fills only its empty fields", async () => {
+    const hr = users.hr_manager;
+    await admin.doc(`employees/one-${tag}`).set({
+      fullName: "Asha", employeeCode: "FT-010", email: `asha-${tag}@test.dev`, accountEmail: `asha-${tag}@test.dev`,
+      accountId: "acc1", status: "active", designation: "Designer", phone: "", userId: users.admin.uid,
+    });
+    await admin.doc(`employees/gone-${tag}`).set({ fullName: "Asha old", email: `asha-${tag}@test.dev`, status: "exited", userId: users.admin.uid });
+    const d = await lookup(hr.db, `  Asha-${tag}@Test.dev `);
+    assert.equal(d.kind, "one");
+    assert.equal(d.employee.id, `one-${tag}`);
+    assert.equal(employeeLabel(d.employee), "Asha (FT-010)");
+    const patch = employeeFillPatch(d.employee, { designation: "Developer", phone: "999", department: "Tech", joiningDate: "2026-12-15" }, "cand1");
+    assert.deepEqual(patch, { phone: "999", department: "Tech", joiningDate: "2026-12-15", candidateId: "cand1" });
+    const ref = doc(hr.db, "employees", `one-${tag}`);
+    assert.equal(await allowed(updateDoc(ref, { ...patch, updatedAt: Date.now() })), true);
+    // Filled fields, attendance/sign-in/status/code fields stay out of HR's reach.
+    assert.equal(await allowed(updateDoc(ref, { designation: "Developer" })), false);
+    assert.equal(await allowed(updateDoc(ref, { phone: "111" })), false);
+    for (const f of ["accountId", "accountEmail", "status", "employeeCode"]) assert.equal(await allowed(updateDoc(ref, { [f]: "x" })), false, f);
+    assert.equal(await allowed(updateDoc(ref, { candidateId: "other" })), false);
+    const cand = await addDoc(collection(hr.db, "candidates"), { fullName: "Asha", email: `asha-${tag}@test.dev`, userId: hr.uid, employeeId: null });
+    assert.equal(await allowed(updateDoc(cand, { stage: "hired", hiredEmployeeId: `one-${tag}`, linkedExisting: true, convertedAt: 1, convertedBy: "HR" })), true);
+    // The link can't go in employeeId: that is the record's owner.
+    assert.equal(await allowed(updateDoc(cand, { employeeId: `one-${tag}` })), false);
+  });
+
+  test("several matches: the lookup lists them all and nothing is created", async () => {
+    await admin.doc(`employees/dup1-${tag}`).set({ fullName: "Ravi", employeeCode: "FT-011", email: `ravi-${tag}@test.dev`, status: "active", userId: users.admin.uid });
+    await admin.doc(`employees/dup2-${tag}`).set({ fullName: "Ravi K", employeeCode: "FT-012", accountEmail: `ravi-${tag}@test.dev`, status: "active", userId: users.admin.uid });
+    const d = await lookup(users.hr_manager.db, `ravi-${tag}@test.dev`);
+    assert.equal(d.kind, "many");
+    assert.deepEqual(d.employees.map(employeeLabel).sort(), ["Ravi (FT-011)", "Ravi K (FT-012)"]);
+  });
+
+  test("no match: admins and HR run the lookup and get none", async () => {
+    for (const r of ["admin", "hr_manager"]) assert.equal((await lookup(users[r].db, `nobody-${tag}@test.dev`)).kind, "none", r);
+    for (const r of ["staff", "sales"]) assert.equal(await allowed(lookup(users[r].db, `nobody-${tag}@test.dev`)), false, r);
   });
 });
 

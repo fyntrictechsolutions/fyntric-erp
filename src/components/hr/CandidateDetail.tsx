@@ -23,13 +23,14 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import type { FieldDefinition } from "@/config/modules";
 import { CANDIDATE_STAGES, candidatesModule, INTERVIEW_PHASES, INTERVIEW_STATUS } from "@/config/modules/hiring";
 import { canRead } from "@/config/roles";
-import { useRecord } from "@/hooks/useCollection";
+import { useRecord, useRecordsWhere } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate, todayISO } from "@/lib/format";
 import { buildOfferLetter, offerAsText, type OfferInput, type OfferLetter } from "@/lib/offerLetter";
 import { updateRecord } from "@/lib/records";
-import { createInvite, type Invite } from "@/lib/team";
+import { decideLink, employeeLabel, type EmployeeLike } from "@/lib/employeeMatch";
+import { createInvite, findEmployeesByEmail, linkCandidateToEmployee, type Invite } from "@/lib/team";
 import type { BaseRecord } from "@/types";
 
 export function CandidateDetailPage() {
@@ -309,7 +310,57 @@ function FinalProcess({ candidate: c, canEdit }: { candidate: BaseRecord; canEdi
   const [converting, setConverting] = useState(false);
   const [invite, setInvite] = useState<Invite | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [linking, setLinking] = useState(false);
+  const [linkedNow, setLinkedNow] = useState(false);
   const hired = c.stage === "hired";
+  const seesEmployees = canRead(profile, "employees");
+  // Older conversions didn't keep the link on the candidate; their employee record has candidateId instead.
+  const byCandidate = useRecordsWhere("employees", "candidateId", hired && !c.hiredEmployeeId && seesEmployees ? c.id : null);
+  const hiredEmployeeId = typeof c.hiredEmployeeId === "string" ? c.hiredEmployeeId : byCandidate.data[0]?.id ?? null;
+  const linkedExisting = c.linkedExisting === true || linkedNow;
+
+  /** Employee details from the offer letter (falling back to the candidate's own details). */
+  const employeeDetails = () => ({
+    phone: c.phone ?? null,
+    designation: offer?.designation ?? c.designation ?? null,
+    department: offer?.department || c.department || null,
+    joiningDate: offer?.joiningDate || todayISO(),
+    dateOfBirth: c.dateOfBirth ?? null,
+    address: c.address ?? null,
+  });
+
+  /**
+   * Looks for an active employee with the candidate's email. One match: asks, then links to it.
+   * Several: shows them and stops. Returns "none" when there is nothing to link to.
+   */
+  const linkExisting = async (): Promise<"none" | "linked" | "stopped"> => {
+    const decision = decideLink(await findEmployeesByEmail(String(c.email ?? "")));
+    if (decision.kind === "none") return "none";
+    if (decision.kind === "many") {
+      setMessage(
+        `More than one employee has the email ${String(c.email)}: ${decision.employees.map((e: EmployeeLike) => employeeLabel(e)).join(", ")}. ` +
+          "Nothing was created or changed. Fix the duplicate employee records first.",
+      );
+      return "stopped";
+    }
+    const e = decision.employee;
+    if (!window.confirm(`An employee with this email already exists: ${employeeLabel(e)}. Link this candidate to that record instead of creating a new one?`)) return "stopped";
+    await linkCandidateToEmployee(c, e, employeeDetails(), profile);
+    setLinkedNow(true);
+    return "linked";
+  };
+
+  const linkRecord = async () => {
+    setLinking(true);
+    setMessage(null);
+    try {
+      if ((await linkExisting()) === "none") setMessage(`No active employee has the email ${String(c.email ?? "")}.`);
+    } catch (e) {
+      setMessage(friendlyError(e));
+    } finally {
+      setLinking(false);
+    }
+  };
 
   const sendOffer = async () => {
     if (!offer) return;
@@ -322,28 +373,23 @@ function FinalProcess({ candidate: c, canEdit }: { candidate: BaseRecord; canEdi
   };
 
   const convert = async () => {
-    if (!window.confirm(`Add ${c.fullName} to the team as Other Staff? An employee record is created now, and they get access when they sign in with Google using ${c.email}.`)) return;
     setConverting(true);
     setMessage(null);
     try {
+      // Someone already on the team (e.g. added by hand earlier) keeps their one employee record.
+      if ((await linkExisting()) !== "none") return;
+      if (!window.confirm(`Add ${c.fullName} to the team as Other Staff? An employee record is created now, and they get access when they sign in with Google using ${c.email}.`)) return;
       const inv = await createInvite(
         {
           email: String(c.email),
           name: String(c.fullName),
           role: "staff",
-          employeeDetails: {
-            phone: c.phone ?? null,
-            designation: offer?.designation ?? c.designation ?? null,
-            department: offer?.department || c.department || null,
-            joiningDate: offer?.joiningDate || todayISO(),
-            dateOfBirth: c.dateOfBirth ?? null,
-            address: c.address ?? null,
-            candidateId: c.id,
-          },
+          employeeDetails: { ...employeeDetails(), candidateId: c.id },
         },
         profile,
       );
-      await updateRecord("candidates", c.id, { stage: "hired", employeeId: inv.employeeId, convertedAt: Date.now(), convertedBy: profile.displayName });
+      // The link lives in hiredEmployeeId: employeeId on a record is its owner and the rules keep it fixed.
+      await updateRecord("candidates", c.id, { stage: "hired", hiredEmployeeId: inv.employeeId, convertedAt: Date.now(), convertedBy: profile.displayName });
       setInvite(inv);
     } catch (e) {
       setMessage(friendlyError(e));
@@ -413,9 +459,17 @@ function FinalProcess({ candidate: c, canEdit }: { candidate: BaseRecord; canEdi
           {hired ? (
             <div className="flex flex-wrap items-center gap-3 rounded-xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200">
               <CheckCircle2 className="size-5" />
-              <span className="flex-1">Joined the team{c.convertedAt ? ` on ${formatDate(c.convertedAt)}` : ""}.</span>
-              {typeof c.employeeId === "string" && canRead(profile, "employees") && (
-                <Link href={`/hr/employees/view?id=${c.employeeId}`} className="font-medium underline">Open employee record</Link>
+              <span className="flex-1">
+                {linkedExisting ? "Linked to the existing employee record" : "Joined the team"}
+                {c.convertedAt ? ` on ${formatDate(c.convertedAt)}` : ""}.
+              </span>
+              {hiredEmployeeId && seesEmployees && (
+                <Link href={`/hr/employees/view?id=${hiredEmployeeId}`} className="font-medium underline">Open employee record</Link>
+              )}
+              {!hiredEmployeeId && !byCandidate.loading && canEdit && seesEmployees && (
+                <Button size="sm" variant="secondary" onClick={linkRecord} disabled={linking || !c.email}>
+                  {linking ? "Looking…" : "Link employee record"}
+                </Button>
               )}
             </div>
           ) : (

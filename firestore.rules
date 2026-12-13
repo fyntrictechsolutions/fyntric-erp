@@ -59,6 +59,12 @@ service cloud.firestore {
     }
 
     // Ownership fields can never be rewritten.
+    // An update that changes this field only if it was empty before.
+    function fillsEmpty(f) {
+      return !(f in request.resource.data.diff(resource.data).affectedKeys())
+        || resource.data.get(f, null) == null || resource.data.get(f, null) == '';
+    }
+
     function keepsOwner() {
       return unchanged(['userId', 'userName', 'employeeId', 'createdBy', 'createdAt']);
     }
@@ -170,7 +176,15 @@ service cloud.firestore {
       allow read: if hasRole(['admin', 'hr_manager', 'project_manager', 'investor', 'viewer']);
       // HR creates the record when a candidate joins; only admins edit it afterwards.
       allow create: if hasRole(['admin', 'hr_manager']) && createsOwn();
-      allow update: if role() == 'admin' && keepsOwner();
+      allow update: if keepsOwner() && (
+        role() == 'admin'
+        // Linking a hired candidate to an existing record: HR may only fill fields that are empty.
+        || (hasRole(['hr_manager'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+                 ['designation', 'department', 'joiningDate', 'phone', 'dateOfBirth', 'address', 'candidateId', 'updatedAt'])
+            && fillsEmpty('designation') && fillsEmpty('department') && fillsEmpty('joiningDate')
+            && fillsEmpty('phone') && fillsEmpty('dateOfBirth') && fillsEmpty('address') && fillsEmpty('candidateId'))
+      );
       allow delete: if role() == 'admin';
     }
 
