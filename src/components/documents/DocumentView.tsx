@@ -24,7 +24,7 @@ import { cn } from "@/lib/cn";
 import { formatDate, todayISO } from "@/lib/format";
 import { discountsOf, groupedTotals } from "@/lib/lineItems";
 import { CURRENCY_OPTIONS, currencyOf, currencySymbol } from "@/lib/currency";
-import { deleteDocument, highlightsFrom, KINDS, PROFILE_ID, removeSignedCopy, reviseProposal, saveDoc, shareDoc, statusLabel, statusTone, uploadImage, uploadSignedCopy, DEFAULT_COST_BLOCKS, type CostBlock, type DocImage, type Fact, type Milestone, type SalesDoc, type Section, type SignedFile } from "@/lib/salesDocs";
+import { deleteDocument, reinstateVersion, highlightsFrom, KINDS, PROFILE_ID, removeSignedCopy, reviseProposal, saveDoc, shareDoc, statusLabel, statusTone, uploadImage, uploadSignedCopy, DEFAULT_COST_BLOCKS, type CostBlock, type DocImage, type Fact, type Milestone, type SalesDoc, type Section, type SignedFile } from "@/lib/salesDocs";
 import { DocumentSheet } from "./DocumentSheet";
 import type { Signatory } from "@/lib/signatures";
 import { SignatoryPicker } from "@/components/common/Signature";
@@ -144,7 +144,7 @@ function DocumentView({ id }: { id: string }) {
           )}
         </div>
         {error && <p className="mb-4 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
-        {d.status === "superseded" && <p className="mb-4 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200">A newer revision of this proposal replaces this one.</p>}
+        {d.status === "superseded" && <SupersededNote d={d} canEdit={canEdit} onError={setError} />}
         {deal && !editing && (d.kind !== "questionnaire" || (d.signedFiles?.length ?? 0) > 0) && (
           <SignedCopies d={d} canEdit={canEdit} onUpload={() => setSigning(true)} onError={setError} />
         )}
@@ -688,5 +688,47 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
         <Button onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
       </div>
     </Card>
+  );
+}
+
+/** On a replaced version: a link to the revision that replaces it, or, if that was deleted, a way to make this one current. */
+function SupersededNote({ d, canEdit, onError }: { d: SalesDoc; canEdit: boolean; onError: (m: string | null) => void }) {
+  const later = useRecordsWhere("documents", "previousId", d.id);
+  const [busy, setBusy] = useState(false);
+  const next = later.data[0] as SalesDoc | undefined;
+  const box = "mb-4 flex flex-wrap items-center gap-3 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200";
+  if (later.loading) return null;
+  if (next)
+    return (
+      <p className={box}>
+        A newer revision of this proposal replaces this one.
+        <Link href={`/crm/documents/view?id=${next.id}`} className="font-medium underline">Open Rev. {next.version ?? 2}</Link>
+      </p>
+    );
+  const back = d.statusBeforeSupersede && d.statusBeforeSupersede !== "superseded" ? d.statusBeforeSupersede : "sent";
+  return (
+    <div className={box}>
+      <span className="flex-1">This version was marked replaced, but the revision that replaced it no longer exists.</span>
+      {canEdit && (
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            onError(null);
+            try {
+              await reinstateVersion(d);
+            } catch (e) {
+              onError(friendlyError(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "Restoring…" : `Make this the current version (${back === "draft" ? "draft" : back === "signed" ? "accepted" : "sent"})`}
+        </Button>
+      )}
+    </div>
   );
 }
