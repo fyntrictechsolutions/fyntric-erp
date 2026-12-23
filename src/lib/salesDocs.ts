@@ -143,6 +143,9 @@ export interface DocFields {
   /** Proposals: revision 1, 2, 3… and the one it replaced. */
   version?: number;
   previousId?: string | null;
+  /** Set while a newer revision replaces this one: which one, and the status to go back to if it's deleted. */
+  supersededBy?: string | null;
+  statusBeforeSupersede?: DocStatus | null;
   /** Case studies: one line for lists, services it matches (to suggest it for a lead), screenshots. */
   summary?: string;
   services?: string[];
@@ -556,14 +559,38 @@ export async function saveDoc(id: string, data: Partial<SalesDoc>) {
 export async function deleteDocument(d: SalesDoc) {
   if (d.shareToken) await deleteDoc(doc(db(), "shared", d.shareToken)).catch(() => undefined);
   await loggedDelete(doc(db(), "documents", d.id));
+  if (d.kind === "proposal" && d.previousId) await afterRevisionDeleted(d);
+}
+
+/**
+ * A deleted revision hands its place back. If a later revision still follows it, that one now follows the
+ * version before it. If it was the latest, the version it replaced becomes current again, with its old status.
+ */
+async function afterRevisionDeleted(d: SalesDoc) {
+  const prevRef = doc(db(), "documents", d.previousId!);
+  const prev = await getDoc(prevRef);
+  const later = (await getDocs(query(collection(db(), "documents"), where("previousId", "==", d.id)))).docs[0];
+  if (later) {
+    await loggedUpdate(later.ref, { previousId: prev.exists() ? prev.id : null, updatedAt: Date.now() });
+    if (prev.exists()) await loggedUpdate(prevRef, { supersededBy: later.id, updatedAt: Date.now() });
+    return;
+  }
+  if (prev.exists() && prev.get("status") === "superseded") await reinstateVersion({ id: prev.id, ...prev.data() } as SalesDoc);
+}
+
+/** Makes a replaced version current again: back to the status it had before (sent if unknown). */
+export async function reinstateVersion(d: SalesDoc) {
+  const status: DocStatus = d.statusBeforeSupersede && d.statusBeforeSupersede !== "superseded" ? d.statusBeforeSupersede : "sent";
+  await saveDoc(d.id, { status, supersededBy: null, statusBeforeSupersede: null });
 }
 
 /** A new revision of a proposal: the same content as version n+1; the old one is marked replaced. */
 export async function reviseProposal(d: SalesDoc, profile: UserProfile): Promise<string> {
   const { id, shareToken, sharedAt, signedBy, signedOn, signedTitle, signedFiles, createdAt, updatedAt, userId, userName, createdBy, ...rest } = d;
   void shareToken; void sharedAt; void signedBy; void signedOn; void signedTitle; void signedFiles; void createdAt; void updatedAt; void userId; void userName; void createdBy;
-  const ref = await loggedAdd(collection(db(), "documents"), { ...rest, status: "draft", version: (d.version ?? 1) + 1, previousId: id, date: todayISO(), validUntil: addDays(todayISO(), VALID_DAYS), revisionNote: "", shareToken: null, sharedAt: null, ...stamp(profile) });
-  await saveDoc(id, { status: "superseded" });
+  const ref = await loggedAdd(collection(db(), "documents"), { ...rest, status: "draft", version: (d.version ?? 1) + 1, previousId: id, date: todayISO(), validUntil: addDays(todayISO(), VALID_DAYS), revisionNote: "", shareToken: null, sharedAt: null, supersededBy: null, statusBeforeSupersede: null, ...stamp(profile) });
+  // Remember what it was, so deleting the new revision can put it back exactly.
+  await saveDoc(id, { status: "superseded", supersededBy: ref.id, statusBeforeSupersede: d.status });
   return ref.id;
 }
 
