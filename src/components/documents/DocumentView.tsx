@@ -23,6 +23,7 @@ import { moduleAccess } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import { formatDate, todayISO } from "@/lib/format";
 import { discountsOf, groupedTotals } from "@/lib/lineItems";
+import { CURRENCY_OPTIONS, currencyOf, currencySymbol } from "@/lib/currency";
 import { deleteDocument, highlightsFrom, KINDS, PROFILE_ID, removeSignedCopy, reviseProposal, saveDoc, shareDoc, statusLabel, statusTone, uploadImage, uploadSignedCopy, DEFAULT_COST_BLOCKS, type CostBlock, type DocImage, type Fact, type Milestone, type SalesDoc, type Section, type SignedFile } from "@/lib/salesDocs";
 import { DocumentSheet } from "./DocumentSheet";
 import type { Signatory } from "@/lib/signatures";
@@ -329,6 +330,8 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
   const [discountValue, setDiscountValue] = useState(d.discountValue ? String(d.discountValue) : "");
   const [discountNote, setDiscountNote] = useState(d.discountNote ?? "");
   const [signatory, setSignatory] = useState<Signatory | null>(d.signatory ?? null);
+  const [currency, setCurrency] = useState(currencyOf(d));
+  const sign = currencySymbol(currency);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -357,6 +360,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
       if (d.kind === "proposal") {
         Object.assign(patch, {
           subtitle: subtitle.trim(),
+          currency,
           facts: facts.filter((f) => f.label.trim()),
           milestones: milestones.filter((m) => m.label.trim() || Number(m.percent)).map((m) => ({ label: m.label.trim(), percent: Number(m.percent) || 0 })),
           amcPercent: amcPercent === "" ? null : Number(amcPercent),
@@ -376,7 +380,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
         });
       }
       if (d.kind === "proposal" && deal) {
-        Object.assign(patch, { validUntil: validUntil || null, revisionNote: revisionNote.trim(), totalPrice: totalPrice === "" ? null : Number(totalPrice), showItems });
+        Object.assign(patch, { validUntil: validUntil || null, revisionNote: revisionNote.trim(), totalPrice: totalPrice === "" ? null : Number(totalPrice), showItems, currency });
         const est = estimates.data.find((e) => e.id === estimateId);
         if (est && estimateId !== d.estimateId) {
           Object.assign(patch, {
@@ -489,6 +493,15 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
         )}
         {d.kind === "proposal" && (
           <>
+            <div>
+              <label htmlFor="dc-cur" className={labelClasses}>Currency</label>
+              <select id="dc-cur" className={inputClasses} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+                {CURRENCY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-subtle">Every amount on the proposal is in this currency. {currency === "INR" ? "" : "The UPI box is left out (UPI takes rupees only); the bank details show the SWIFT code from Settings."}</p>
+            </div>
             <div className="sm:col-span-2">
               <label htmlFor="dc-sub" className={labelClasses}>Line under the title</label>
               <input id="dc-sub" className={inputClasses} value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="Scope of Work & Commercial Quotation · Android & iOS" />
@@ -531,7 +544,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
             </div>
             {pricing === "hourly" ? (
               <div className="sm:col-span-2">
-                <CostBlocksEditor value={costBlocks} onChange={setCostBlocks} />
+                <CostBlocksEditor value={costBlocks} onChange={setCostBlocks} currency={currency} />
                 <p className="mt-2 text-xs text-subtle">The task tables, summary and total go where the Project investment section has [price]; the milestone table goes under Payment terms.</p>
               </div>
             ) : (
@@ -548,6 +561,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
                           setEstimateId(e.target.value);
                           const est = estimates.data.find((x) => x.id === e.target.value);
                           if (est) {
+                            setCurrency(currencyOf(est));
                             const once = groupedTotals(est.items as LineItem[] | undefined, discountsOf(est)).find((g) => g.key === "once");
                             if (once) setTotalPrice(String(once.total));
                           }
@@ -564,7 +578,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
                       <p className="mt-1 text-xs text-subtle">Copies the quick estimate&apos;s lines and fills the total from its one-time charges. Pick it again after changing the quick estimate to refresh them.</p>
                     </div>
                     <div>
-                      <label htmlFor="dc-total" className={labelClasses}>Total project cost (₹)</label>
+                      <label htmlFor="dc-total" className={labelClasses}>Total project cost ({sign})</label>
                       <input id="dc-total" type="number" min={0} className={inputClasses} value={totalPrice} onChange={(e) => setTotalPrice(e.target.value)} placeholder="From the quick estimate" />
                     </div>
                     <label className="flex items-center gap-2 self-end pb-2 text-sm text-body">
@@ -575,7 +589,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
                 )}
                 <div className="sm:col-span-2">
                   <p className={labelClasses}>Payment milestones</p>
-                  <MilestonesEditor value={milestones} onChange={setMilestones} />
+                  <MilestonesEditor value={milestones} onChange={setMilestones} currency={currency} />
                 </div>
               </>
             )}
@@ -583,7 +597,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
               <p className={labelClasses}>Discount on the final amount</p>
               <div className="grid gap-2 sm:grid-cols-[auto_10rem_1fr]">
                 <select className={cn(inputClasses, "sm:w-auto")} value={discountType} onChange={(e) => setDiscountType(e.target.value as "amount" | "percent")} aria-label="Discount type">
-                  <option value="amount">Amount (₹)</option>
+                  <option value="amount">Amount ({sign})</option>
                   <option value="percent">Percent (%)</option>
                 </select>
                 <input type="number" min={0} max={discountType === "percent" ? 100 : undefined} className={inputClasses} value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder="0" aria-label="Discount" />
@@ -593,7 +607,7 @@ function DocEditor({ d, onDone, onDelete }: { d: SalesDoc; onDone: () => void; o
             </div>
             <label className="flex items-center gap-2 text-sm text-body sm:col-span-2">
               <input type="checkbox" className="size-4 accent-brand-600" checked={showPayMethods} onChange={(e) => setShowPayMethods(e.target.checked)} />
-              Show payment methods (bank and UPI details from Settings, with a UPI QR code) under Payment terms
+              Show payment methods (bank details from Settings, plus UPI and its QR code for rupee proposals) under Payment terms
             </label>
             <div>
               <label htmlFor="dc-amc" className={labelClasses}>AMC from the second year (% of development cost)</label>

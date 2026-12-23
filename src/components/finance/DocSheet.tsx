@@ -6,6 +6,7 @@ import { CompanyLogo } from "@/components/common/CompanyLogo";
 import { useSettings } from "@/components/settings/SettingsProvider";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/format";
+import { isForeign } from "@/lib/currency";
 
 /** A document as paper (invoice, receipt): always light, so it prints the same in either theme. */
 export function Sheet({ children, className }: { children: ReactNode; className?: string }) {
@@ -46,7 +47,15 @@ export function SheetLabel({ children }: { children: ReactNode }) {
 }
 
 /** Label / amount rows; `strong` rows get a rule above and bold text. */
-export function AmountRows({ rows, className }: { rows: { label: string; value: unknown; strong?: boolean; hint?: string }[]; className?: string }) {
+export function AmountRows({
+  rows,
+  className,
+  currency = "INR",
+}: {
+  rows: { label: string; value: unknown; strong?: boolean; hint?: string }[];
+  className?: string;
+  currency?: string;
+}) {
   return (
     <dl className={cn("w-full max-w-xs space-y-1.5 text-sm", className)}>
       {rows.map((r) => (
@@ -55,22 +64,23 @@ export function AmountRows({ rows, className }: { rows: { label: string; value: 
             {r.label}
             {r.hint && <span className="block text-xs font-normal text-slate-400">{r.hint}</span>}
           </dt>
-          <dd className="tabular-nums">{formatCurrency(r.value)}</dd>
+          <dd className="tabular-nums">{formatCurrency(r.value, false, currency)}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-/** UPI and bank account from Settings, if filled in. */
-export function PaymentDetails() {
+/** UPI and bank account from Settings, if filled in. UPI only works for rupees, so foreign-currency bills show the bank. */
+export function PaymentDetails({ currency = "INR" }: { currency?: string }) {
   const b = useSettings().business;
-  if (!b.upiId && !b.accountNumber) return null;
+  const upi = isForeign(currency) ? "" : b.upiId;
+  if (!upi && !b.accountNumber) return null;
   return (
     <section className="mt-6 border-t border-slate-200 pt-6 text-sm text-slate-600">
       <SheetLabel>Payment details</SheetLabel>
-      {b.upiId && <p className="mt-1">UPI: {b.upiId}</p>}
-      {b.accountNumber && <p className="mt-1">{[b.accountName, b.bankName, `A/c ${b.accountNumber}`, b.ifsc && `IFSC ${b.ifsc}`].filter(Boolean).join(" · ")}</p>}
+      {upi && <p className="mt-1">UPI: {upi}</p>}
+      {b.accountNumber && <p className="mt-1">{[b.accountName, b.bankName, `A/c ${b.accountNumber}`, b.ifsc && `IFSC ${b.ifsc}`, isForeign(currency) && b.swift && `SWIFT ${b.swift}`].filter(Boolean).join(" · ")}</p>}
     </section>
   );
 }

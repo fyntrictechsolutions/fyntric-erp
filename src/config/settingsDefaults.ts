@@ -18,6 +18,8 @@ export interface BusinessSettings {
   accountName: string;
   accountNumber: string;
   ifsc: string;
+  /** For payments from abroad: shown on foreign-currency quotes, proposals and invoices. */
+  swift: string;
   /** Company logo as a small PNG/JPEG data URL, printed on estimates, invoices, letters and payslips. */
   logo: string;
   /** Who the team contacts for help with the app (Help & support page). */
@@ -97,6 +99,7 @@ export const DEFAULT_BUSINESS: BusinessSettings = {
   accountName: "",
   accountNumber: "",
   ifsc: "",
+  swift: "",
   logo: "",
   supportPhone: "+91 99957 15997",
   supportEmail: "info@fyntrictech.co.in",

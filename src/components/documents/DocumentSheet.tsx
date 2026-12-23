@@ -7,6 +7,7 @@ import type { BusinessSettings } from "@/config/settingsDefaults";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { amountInWords } from "@/lib/amountInWords";
+import { currencyOf, isForeign } from "@/lib/currency";
 import { groupedTotals } from "@/lib/lineItems";
 import { QrCode } from "@/components/ui/QrCode";
 import { signatoryOf } from "@/lib/signatures";
@@ -183,16 +184,17 @@ const numbered = (kind: DocFields["kind"]) => kind === "nda" || kind === "agreem
 
 /** Values worked out from the proposal, for {total}, {amcAmount}, {amcPercent}, {validDays} and {ref} in its text. */
 function proposalTokens(d: DocFields, total: number | null): Record<string, string> {
+  const cur = currencyOf(d);
   const amc = d.amcPercent ?? DEFAULT_AMC;
   const base = amcBase(d);
   const rate = d.costBlocks?.[0]?.rate;
   const days = d.date && d.validUntil ? Math.round((new Date(`${d.validUntil}T00:00:00`).getTime() - new Date(`${d.date}T00:00:00`).getTime()) / 86400000) : null;
   return {
-    total: total !== null ? formatCurrency(total) : "the total project cost",
+    total: total !== null ? formatCurrency(total, false, cur) : "the total project cost",
     amcPercent: String(amc),
-    amcAmount: base !== null ? formatCurrency(Math.round((base * amc) / 100)) : `${amc}% of the development cost`,
-    amcBase: base !== null ? formatCurrency(base) : "the development cost",
-    rate: rate ? formatCurrency(rate) : "our hourly rate",
+    amcAmount: base !== null ? formatCurrency(Math.round((base * amc) / 100), false, cur) : `${amc}% of the development cost`,
+    amcBase: base !== null ? formatCurrency(base, false, cur) : "the development cost",
+    rate: rate ? formatCurrency(rate, false, cur) : "our hourly rate",
     validDays: days !== null && days > 0 ? String(days) : "",
     ref: `${d.number ?? ""}, Rev. ${d.version ?? 1}`,
   };
@@ -289,6 +291,7 @@ const TOTAL_ROW = "bg-slate-100 font-semibold text-slate-900";
 
 /** The price: hours per task (hourly) or the estimate's lines, then the summary and the total in a box. */
 function Price({ d, total }: { d: DocFields; total: number | null }) {
+  const cur = currencyOf(d);
   const hourly = isHourly(d);
   const lines = !hourly && Boolean(d.items?.length) && d.showItems !== false;
   if (!hourly && !lines && total === null) return null;
@@ -299,7 +302,7 @@ function Price({ d, total }: { d: DocFields; total: number | null }) {
   return (
     <div className="mt-4 space-y-5">
       {blocks.map((b, i) => (
-        <HoursTable key={i} block={b} title={i > 0 ? b.title : ""} />
+        <HoursTable key={i} block={b} title={i > 0 ? b.title : ""} cur={cur} />
       ))}
       {blocks.length > 1 && (
         <div className="print-keep">
@@ -315,26 +318,26 @@ function Price({ d, total }: { d: DocFields; total: number | null }) {
               {blocks.map((b, i) => (
                 <tr key={i}>
                   <td className={TD}>
-                    {b.summary || b.title} ({blockHours(b)} hours{sameRate(b) ? ` × ${formatCurrency(b.rate)}` : ""})
+                    {b.summary || b.title} ({blockHours(b)} hours{sameRate(b) ? ` × ${formatCurrency(b.rate, false, cur)}` : ""})
                   </td>
-                  <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(blockTotal(b))}</td>
+                  <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(blockTotal(b), false, cur)}</td>
                 </tr>
               ))}
               {off > 0 && (
                 <>
                   <tr>
                     <td className={cn(TD, "font-medium")}>Project cost</td>
-                    <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(cost)}</td>
+                    <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(cost, false, cur)}</td>
                   </tr>
                   <tr>
                     <td className={TD}>{discountLabel}</td>
-                    <td className={cn(TD, "text-right tabular-nums text-emerald-700")}>−{formatCurrency(off)}</td>
+                    <td className={cn(TD, "text-right tabular-nums text-emerald-700")}>−{formatCurrency(off, false, cur)}</td>
                   </tr>
                 </>
               )}
               <tr className={TOTAL_ROW}>
                 <td className={TD}>Total project cost</td>
-                <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(total)}</td>
+                <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(total, false, cur)}</td>
               </tr>
             </tbody>
           </table>
@@ -346,11 +349,11 @@ function Price({ d, total }: { d: DocFields; total: number | null }) {
           <tbody>
             <tr>
               <td className={cn(TD, "font-medium")}>Project cost</td>
-              <td className={cn(TD, "w-40 text-right tabular-nums")}>{formatCurrency(cost)}</td>
+              <td className={cn(TD, "w-40 text-right tabular-nums")}>{formatCurrency(cost, false, cur)}</td>
             </tr>
             <tr>
               <td className={TD}>{discountLabel}</td>
-              <td className={cn(TD, "text-right tabular-nums text-emerald-700")}>−{formatCurrency(off)}</td>
+              <td className={cn(TD, "text-right tabular-nums text-emerald-700")}>−{formatCurrency(off, false, cur)}</td>
             </tr>
           </tbody>
         </table>
@@ -358,9 +361,9 @@ function Price({ d, total }: { d: DocFields; total: number | null }) {
       {total !== null && (
         <div className="print-keep rounded-xl border-2 border-[#1e3a8a] px-5 py-4 text-center">
           <p className="text-xs font-semibold tracking-widest text-slate-500 uppercase">Total project cost</p>
-          {off > 0 && <p className="mt-1 text-sm text-slate-500 tabular-nums line-through">{formatCurrency(cost)}</p>}
-          <p className="mt-1 text-3xl font-semibold text-[#1e3a8a] tabular-nums">{formatCurrency(total)}</p>
-          <p className="mt-0.5 text-sm text-slate-600">Indian {amountInWords(total)}</p>
+          {off > 0 && <p className="mt-1 text-sm text-slate-500 tabular-nums line-through">{formatCurrency(cost, false, cur)}</p>}
+          <p className="mt-1 text-3xl font-semibold text-[#1e3a8a] tabular-nums">{formatCurrency(total, false, cur)}</p>
+          <p className="mt-0.5 text-sm text-slate-600">{cur === "INR" ? "Indian " : ""}{amountInWords(total, cur)}</p>
         </div>
       )}
     </div>
@@ -370,7 +373,7 @@ function Price({ d, total }: { d: DocFields; total: number | null }) {
 const sameRate = (b: CostBlock) => b.rows.every((r) => r.heading || rowRate(b, r) === Number(b.rate));
 
 /** Task-wise hours, rate and amount, with group headings and a total row. */
-function HoursTable({ block: b, title }: { block: CostBlock; title: string }) {
+function HoursTable({ block: b, title, cur }: { block: CostBlock; title: string; cur: string }) {
   const rows = b.rows.filter((r) => r.task.trim() || r.hours);
   return (
     <div>
@@ -394,16 +397,16 @@ function HoursTable({ block: b, title }: { block: CostBlock; title: string }) {
               <tr key={i} className="align-top">
                 <td className={TD}>{r.task}</td>
                 <td className={cn(TD, "text-right tabular-nums")}>{Number(r.hours) || 0}</td>
-                <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(rowRate(b, r))}</td>
-                <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency((Number(r.hours) || 0) * rowRate(b, r))}</td>
+                <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(rowRate(b, r), false, cur)}</td>
+                <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency((Number(r.hours) || 0) * rowRate(b, r), false, cur)}</td>
               </tr>
             ),
           )}
           <tr className={TOTAL_ROW}>
             <td className={TD}>Total {(b.title || "development").replace(/\s*\(.*\)\s*$/, "").toLowerCase()}</td>
             <td className={cn(TD, "text-right tabular-nums")}>{blockHours(b)}</td>
-            <td className={cn(TD, "text-right tabular-nums")}>{sameRate(b) ? formatCurrency(b.rate) : ""}</td>
-            <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(blockTotal(b))}</td>
+            <td className={cn(TD, "text-right tabular-nums")}>{sameRate(b) ? formatCurrency(b.rate, false, cur) : ""}</td>
+            <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(blockTotal(b), false, cur)}</td>
           </tr>
         </tbody>
       </table>
@@ -413,6 +416,7 @@ function HoursTable({ block: b, title }: { block: CostBlock; title: string }) {
 
 /** Payment milestones with each one's amount: per block when priced by the hour. */
 function Milestones({ d, total }: { d: DocFields; total: number | null }) {
+  const cur = currencyOf(d);
   // A discount on the final amount comes off every block's milestones in the same proportion.
   const factor = discountFactor(d);
   const groups: { title: string; base: number | null; list: { label: string; percent: number }[] }[] = isHourly(d)
@@ -421,7 +425,7 @@ function Milestones({ d, total }: { d: DocFields; total: number | null }) {
   const shown = groups.map((g) => ({ ...g, list: g.list.filter((m) => m.label || m.percent) })).filter((g) => g.list.length);
   if (!shown.length) return null;
   const withAmounts = shown.some((g) => g.base !== null);
-  const amount = (base: number | null, p: number) => (base !== null ? formatCurrency(Math.round((base * p) / 100)) : "");
+  const amount = (base: number | null, p: number) => (base !== null ? formatCurrency(Math.round((base * p) / 100), false, cur) : "");
   const many = shown.length > 1;
   return (
     <table className="print-keep mt-2 w-full border-collapse text-left text-sm">
@@ -456,7 +460,7 @@ function Milestones({ d, total }: { d: DocFields; total: number | null }) {
           <tr className={TOTAL_ROW}>
             <td className={TD}>Grand total</td>
             <td className={TD} />
-            {withAmounts && <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(total)}</td>}
+            {withAmounts && <td className={cn(TD, "text-right tabular-nums")}>{formatCurrency(total, false, cur)}</td>}
           </tr>
         )}
       </tbody>
@@ -471,8 +475,10 @@ function PaymentMethods({ d, b }: { d: DocFields; b: Business }) {
     { label: "Bank", value: b.bankName },
     { label: "Account number", value: b.accountNumber },
     { label: "IFSC", value: b.ifsc },
+    { label: "SWIFT / BIC", value: isForeign(currencyOf(d)) ? b.swift : "" },
   ].filter((r) => r.value);
-  const upi = b.upiId?.trim();
+  // UPI only takes rupees: foreign-currency proposals show the bank account alone.
+  const upi = isForeign(currencyOf(d)) ? "" : b.upiId?.trim();
   if (!bank.length && !upi) return null;
   const upiLink = upi ? `upi://pay?pa=${encodeURIComponent(upi)}&pn=${encodeURIComponent(b.accountName || b.name)}&cu=INR${d.number ? `&tn=${encodeURIComponent(d.number)}` : ""}` : "";
   return (
@@ -519,6 +525,7 @@ function PaymentMethods({ d, b }: { d: DocFields; b: Business }) {
 }
 
 function PriceTable({ d }: { d: DocFields }) {
+  const cur = currencyOf(d);
   const groups = groupedTotals(d.items as LineItem[], { once: d.discountOnce, annually: d.discountAnnually, monthly: d.discountMonthly });
   return (
     <section className="print-keep">
@@ -543,19 +550,19 @@ function PriceTable({ d }: { d: DocFields }) {
                     {it.description && <p className="text-xs whitespace-pre-line text-slate-500">{it.description}</p>}
                   </td>
                   <td className="px-2 py-2 text-right tabular-nums">{it.qty}{it.unit ? ` ${it.unit}` : ""}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(it.rate)}</td>
-                  <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(it.amount)}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(it.rate, false, cur)}</td>
+                  <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(it.amount, false, cur)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <dl className="mt-2 ml-auto w-full max-w-xs space-y-1 text-sm">
-            <Row label="Subtotal" value={g.subtotal} />
-            {g.discount > 0 && <Row label="Discount" value={-g.discount} />}
-            {g.taxTotal > 0 && <Row label="GST" value={g.taxTotal} />}
+            <Row label="Subtotal" value={g.subtotal} cur={cur} />
+            {g.discount > 0 && <Row label="Discount" value={-g.discount} cur={cur} />}
+            {g.taxTotal > 0 && <Row label="GST" value={g.taxTotal} cur={cur} />}
             <div className="flex justify-between border-t border-slate-200 pt-1.5 font-semibold text-slate-900">
               <dt>Total{g.per}</dt>
-              <dd className="tabular-nums">{formatCurrency(g.total)}</dd>
+              <dd className="tabular-nums">{formatCurrency(g.total, false, cur)}</dd>
             </div>
           </dl>
         </div>
@@ -564,11 +571,11 @@ function PriceTable({ d }: { d: DocFields }) {
   );
 }
 
-function Row({ label, value }: { label: string; value: number }) {
+function Row({ label, value, cur }: { label: string; value: number; cur: string }) {
   return (
     <div className="flex justify-between text-slate-600">
       <dt>{label}</dt>
-      <dd className="tabular-nums">{formatCurrency(value)}</dd>
+      <dd className="tabular-nums">{formatCurrency(value, false, cur)}</dd>
     </div>
   );
 }

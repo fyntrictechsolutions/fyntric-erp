@@ -1,3 +1,4 @@
+import { CURRENCIES, currencyOf } from "@/lib/currency";
 import { collection } from "firebase/firestore";
 import { docNumber } from "@/config/modules/options";
 import { loggedAdd } from "@/lib/audit";
@@ -36,6 +37,7 @@ import {
  *   "costBlocks": [{ "title", "summary", "rate", "amc", "rows": [{ "task", "hours", "rate"? } | { "heading" }],
  *                    "milestones": [{ "label", "percent" }] }],             // hourly pricing
  *   "totalPrice": 0, "milestones": [{ "label", "percent" }],               // fixed pricing
+ *   "currency": "INR",                                                      // optional: INR, USD, AED, SAR, QAR, KWD, OMR, BHD, EUR, GBP
  *   "amcPercent": 15, "showPaymentMethods": true,
  *   "discount": { "type": "amount" | "percent", "value": 0, "note": "" }       // optional
  * }
@@ -65,6 +67,8 @@ export interface ProposalJson {
   totalPrice?: number | null;
   milestones?: Milestone[];
   amcPercent?: number;
+  /** Currency of every amount: INR (default), USD, AED, SAR, QAR, KWD, OMR, BHD, EUR or GBP. */
+  currency?: string;
   showPaymentMethods?: boolean;
   /** Optional discount on the final amount. */
   discount?: { type: "amount" | "percent"; value: number; note?: string } | null;
@@ -87,6 +91,7 @@ export function exampleProposal(): ProposalJson {
     pricing: "hourly",
     costBlocks: DEFAULT_COST_BLOCKS.map((b) => ({ ...b, rows: b.rows.map((r) => (r.heading ? { heading: r.task } : { task: r.task, hours: r.hours ?? 0 })) })),
     amcPercent: DEFAULT_AMC,
+    currency: "INR",
     showPaymentMethods: true,
     discount: null,
   };
@@ -99,13 +104,13 @@ export function aiPrompt(companyName: string) {
 Write a complete proposal for the requirement I describe below, and reply with ONE JSON object only (no text before or after it, no code fences), in this exact format: "${PROPOSAL_FORMAT}", version ${PROPOSAL_FORMAT_VERSION}.
 
 Rules:
-- Keep every key shown in the example. Dates are "YYYY-MM-DD". Amounts are plain numbers in INR (no commas or ₹).
+- Keep every key shown in the example. Dates are "YYYY-MM-DD". Amounts are plain numbers (no commas or currency signs) in the "currency" given: "INR" unless I say the client pays in another currency (${CURRENCIES.map((c) => c.code).join(", ")}).
 - "sections": keep the same headings and order as the example unless the requirement needs otherwise. Rewrite each body for this project: real features, deliverables, timeline and assumptions. Leave nothing as "…".
 - Section body formatting: blank line between paragraphs, "- " bullets, "1. " numbered steps, "## " sub-headings, "| a | b |" table rows (first row is the header), "> " for a note, **bold**. Use \\n for new lines inside the JSON strings.
 - Keep "[price]" on its own line in the "Project investment" section: the ERP draws the price table there. Keep the {rate}, {amcPercent}, {amcAmount}, {amcBase} and {validDays} placeholders as they are: the ERP fills them from the pricing.
-- "pricing": "hourly". "costBlocks": the first block is the development work ("amc": true) with task-wise estimated hours at ₹650/hr; rows with only "heading" are group headings like "A. UI/UX design". Add another block only for a separate service (for example data upload at ₹250/hr, "amc": false). Each block's "milestones" percents add up to 100.
+- "pricing": "hourly". "costBlocks": the first block is the development work ("amc": true) with task-wise estimated hours at ₹650/hr (or that rate converted to the currency used); rows with only "heading" are group headings like "A. UI/UX design". Add another block only for a separate service (for example data upload at ₹250/hr, "amc": false). Each block's "milestones" percents add up to 100.
 - For a fixed price instead, set "pricing": "fixed", give "totalPrice" and "milestones" (adding up to 100), and leave out "costBlocks".
-- "discount": null unless I ask for one; then { "type": "amount" (₹) or "percent", "value": number, "note": reason }.
+- "discount": null unless I ask for one; then { "type": "amount" (in the currency) or "percent", "value": number, "note": reason }.
 - "client": fill in what I give you; leave a field "" if you don't know it.
 
 Example of the format:
@@ -196,6 +201,8 @@ export function parseProposalJson(text: string): { fields: Partial<DocFields>; c
   const totalPrice = num(j.totalPrice);
   if (pricing === "fixed" && totalPrice === null) notes.push("Fixed pricing without a \"totalPrice\": type the total in after importing.");
 
+  if (typeof j.currency === "string" && j.currency.trim() && !CURRENCIES.some((c) => c.code === j.currency!.trim().toUpperCase()))
+    notes.push(`Currency "${j.currency}" isn't one the ERP knows, so the proposal is in INR. Change it in Edit if needed.`);
   const date = isoDate(j.date) ?? todayISO();
   const facts = Array.isArray(j.facts) ? j.facts.map((f) => ({ label: str((f as Fact)?.label), value: str((f as Fact)?.value) })).filter((f) => f.label) : DEFAULT_FACTS;
   const fields: Partial<DocFields> = {
@@ -211,6 +218,7 @@ export function parseProposalJson(text: string): { fields: Partial<DocFields>; c
     totalPrice: pricing === "fixed" ? totalPrice : null,
     milestones: milestones(j.milestones, "Milestones", notes) ?? DEFAULT_MILESTONES,
     amcPercent: num(j.amcPercent) ?? DEFAULT_AMC,
+    currency: currencyOf({ currency: typeof j.currency === "string" ? j.currency.trim().toUpperCase() : undefined }),
     showPaymentMethods: j.showPaymentMethods === undefined ? true : Boolean(j.showPaymentMethods),
     discountType: j.discount && typeof j.discount === "object" && j.discount.type === "percent" ? "percent" : "amount",
     discountValue: j.discount && typeof j.discount === "object" && (num(j.discount.value) ?? 0) > 0 ? num(j.discount.value) : null,

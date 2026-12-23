@@ -9,12 +9,33 @@ import type { Billing, LineItem } from "@/config/modules";
 import { useModuleRecords } from "@/hooks/useCollection";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/format";
+import { currencyInfo, currencySymbol, isForeign } from "@/lib/currency";
 import { BILLING_GROUPS, billingOf, groupedTotals } from "@/lib/lineItems";
 
 const cell = cn(inputClasses, "px-2 py-1.5");
 
 /** Estimate lines: pick a product or service from the catalogue (fills rate, unit and GST) or type a custom line. */
-export function LineItemsEditor({ value, onChange }: { value: LineItem[]; onChange: (items: LineItem[]) => void }) {
+export function LineItemsEditor({
+  value,
+  onChange,
+  currency = "INR",
+  fxRate,
+}: {
+  value: LineItem[];
+  onChange: (items: LineItem[]) => void;
+  /** The record's currency: amounts are shown in it, and catalogue prices (in ₹) are converted with fxRate. */
+  currency?: string;
+  fxRate?: unknown;
+}) {
+  const money = (v: unknown) => formatCurrency(v, false, currency);
+  const sign = currencySymbol(currency);
+  /** A catalogue price (₹) in this record's currency, when the exchange rate is known. */
+  const priceIn = (rupees: number) => {
+    const rate = Number(fxRate) || 0;
+    if (!isForeign(currency) || !rate) return rupees;
+    const scale = 10 ** currencyInfo(currency).decimals;
+    return Math.round((rupees / rate) * scale) / scale;
+  };
   const { profile } = useAuth();
   const settings = useSettings();
   const { data: products } = useModuleRecords("products", profile!);
@@ -38,7 +59,7 @@ export function LineItemsEditor({ value, onChange }: { value: LineItem[]; onChan
       name: String(p.name),
       description: [cycle, p.description].filter(Boolean).join(" · "),
       unit: String(p.unit ?? (p.isSubscription ? (p.billingCycle === "annually" ? "Year" : "Month") : "Nos")),
-      rate: Number(p.price) || 0,
+      rate: priceIn(Number(p.price) || 0),
       billing: (p.isSubscription ? (p.billingCycle === "annually" ? "annually" : "monthly") : "once") as Billing,
       taxRate: p.taxRate === undefined || p.taxRate === null ? settings.app.defaultTaxRate : Number(p.taxRate),
     });
@@ -54,7 +75,7 @@ export function LineItemsEditor({ value, onChange }: { value: LineItem[]; onChan
       <div className="hidden grid-cols-[1fr_4.5rem_6.5rem_4.5rem_6.5rem_2rem] gap-2 border-b border-line bg-tint px-3 py-2 text-xs font-medium tracking-wide text-muted uppercase md:grid">
         <span>Item</span>
         <span>Qty</span>
-        <span>Rate (₹)</span>
+        <span>Rate ({sign})</span>
         <span>GST %</span>
         <span className="text-right">Amount</span>
         <span />
@@ -84,14 +105,14 @@ export function LineItemsEditor({ value, onChange }: { value: LineItem[]; onChan
               <input className={cell} type="number" min={0} step="any" value={it.qty} onChange={(e) => update(i, { qty: Number(e.target.value) })} aria-label="Quantity" />
             </label>
             <label className="text-xs text-muted md:text-[0px]">
-              <span className="md:hidden">Rate (₹)</span>
+              <span className="md:hidden">Rate ({sign})</span>
               <input className={cell} type="number" min={0} step="any" value={it.rate} onChange={(e) => update(i, { rate: Number(e.target.value) })} aria-label="Rate" />
             </label>
             <label className="text-xs text-muted md:text-[0px]">
               <span className="md:hidden">GST %</span>
               <input className={cell} type="number" min={0} max={100} step="any" value={it.taxRate} onChange={(e) => update(i, { taxRate: Number(e.target.value) })} aria-label="GST percent" />
             </label>
-            <p className="self-center text-right text-sm font-medium text-foreground tabular-nums">{formatCurrency(it.amount)}</p>
+            <p className="self-center text-right text-sm font-medium text-foreground tabular-nums">{money(it.amount)}</p>
             <button type="button" onClick={() => remove(i)} className="justify-self-end rounded-lg p-1.5 text-muted hover:bg-tint-strong hover:text-red-600" aria-label="Remove item">
               <Trash2 className="size-4" />
             </button>
@@ -107,11 +128,11 @@ export function LineItemsEditor({ value, onChange }: { value: LineItem[]; onChan
             <dl key={g.key} className="grid grid-cols-[auto_8rem] gap-x-6 gap-y-1 text-sm">
               {groups.length > 1 && <dt className="col-span-2 text-xs font-semibold tracking-wide text-muted uppercase">{g.label}</dt>}
               <dt className="text-muted">Subtotal</dt>
-              <dd className="text-right tabular-nums">{formatCurrency(g.subtotal)}</dd>
+              <dd className="text-right tabular-nums">{money(g.subtotal)}</dd>
               <dt className="text-muted">GST</dt>
-              <dd className="text-right tabular-nums">{formatCurrency(g.taxTotal)}</dd>
+              <dd className="text-right tabular-nums">{money(g.taxTotal)}</dd>
               <dt className="font-semibold text-foreground">Total{g.per}</dt>
-              <dd className="text-right font-semibold text-foreground tabular-nums">{formatCurrency(g.total)}</dd>
+              <dd className="text-right font-semibold text-foreground tabular-nums">{money(g.total)}</dd>
             </dl>
           ))}
         </div>

@@ -1,11 +1,10 @@
-const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
-const compactInr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", notation: "compact", maximumFractionDigits: 1 });
+import { formatMoney } from "@/lib/currency";
+
 const dateFmt = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-export function formatCurrency(value: unknown, compact = false): string {
-  const n = Number(value);
-  if (value === undefined || value === null || value === "" || Number.isNaN(n)) return "—";
-  return (compact ? compactInr : inr).format(n);
+/** Money in rupees, or in the currency given (a record's `currency`, e.g. "USD"). */
+export function formatCurrency(value: unknown, compact = false, currency: unknown = "INR"): string {
+  return formatMoney(value, currency, compact);
 }
 
 /** Formats a "YYYY-MM-DD" string or a millisecond timestamp. */

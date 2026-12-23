@@ -1,7 +1,8 @@
 import { CalendarClock, Check, FileSignature, Package, Send } from "lucide-react";
 import { todayISO } from "@/lib/format";
 import { BILLING_GROUPS, DISCOUNT_FIELDS, discountsOf, groupedTotals, groupFields, hasBilling } from "@/lib/lineItems";
-import { ACTIVE_STATUS, addDays, BILLING_CYCLES, docNumber } from "./options";
+import { ACTIVE_STATUS, addDays, BILLING_CYCLES, currencyField, docNumber, fxRateField } from "./options";
+import { currencyOf } from "@/lib/currency";
 import type { FieldDefinition, LineItem, ModuleDefinition, SelectOption } from "./types";
 
 export const FOLLOWUP_STATUS: SelectOption[] = [
@@ -98,12 +99,14 @@ export const estimatesModule: ModuleDefinition = {
     { name: "issueDate", label: "Date", type: "date", required: true, defaultValue: () => todayISO() },
     { name: "validUntil", label: "Valid until", type: "date", defaultValue: ({ settings }) => addDays(todayISO(), settings.app.estimateValidityDays) },
     { name: "status", label: "Status", type: "select", required: true, defaultValue: "draft", options: ESTIMATE_STATUS },
+    currencyField,
+    fxRateField,
     { name: "items", label: "Items", type: "items", required: true },
     // One discount per kind of charge, each shown once there's a line of that kind.
     ...BILLING_GROUPS.map(
       (g): FieldDefinition => ({
         name: DISCOUNT_FIELDS[g.key],
-        label: `Discount on ${g.key === "once" ? "one-time total" : g.key === "annually" ? "annual recurring" : "monthly recurring"} (₹)`,
+        label: `Discount on ${g.key === "once" ? "one-time total" : g.key === "annually" ? "annual recurring" : "monthly recurring"}`,
         type: "currency",
         min: 0,
         help: g.key === "once" ? "Before GST." : `Before GST, off each ${g.key === "annually" ? "year's" : "month's"} charge.`,
@@ -140,6 +143,8 @@ export const estimatesModule: ModuleDefinition = {
       taxTotal: sum("taxTotal"),
       total: sum("total"),
       ...groupFields(groups),
+      currency: currencyOf(data),
+      fxRate: currencyOf(data) === "INR" ? null : data.fxRate,
     };
   },
   actions: [

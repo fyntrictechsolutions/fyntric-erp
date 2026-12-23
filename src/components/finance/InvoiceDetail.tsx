@@ -21,6 +21,7 @@ import { SignatoryBar } from "@/components/common/Signature";
 import { moduleAccess } from "@/lib/access";
 import { amountInWords } from "@/lib/amountInWords";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { currencyOf, isForeign } from "@/lib/currency";
 import { deleteRecord, updateRecord } from "@/lib/records";
 import { joinLines, mailHref, whatsAppHref } from "@/lib/share";
 import type { BaseRecord } from "@/types";
@@ -51,6 +52,7 @@ function InvoiceDetail({ id }: { id: string }) {
 
   if (loading) return <Loading />;
   if (!inv) return <NotFound what="invoice" />;
+  const cur = currencyOf(inv);
 
   const access = moduleAccess(invoicesModule, profile);
   const payAccess = moduleAccess(paymentsModule, profile);
@@ -64,10 +66,10 @@ function InvoiceDetail({ id }: { id: string }) {
     `Hello ${String(client?.contactPerson || inv.clientIdLabel || "")},`,
     "",
     `Invoice ${String(inv.invoiceNumber ?? "")}${inv.projectIdLabel ? ` for ${String(inv.projectIdLabel)}` : ""}, dated ${formatDate(inv.issueDate)}:`,
-    `Total: ${formatCurrency(total)} (including GST)`,
-    paid ? `Paid so far: ${formatCurrency(paid)}` : "",
-    `Balance due: ${formatCurrency(balance)}${inv.dueDate && balance > 0 ? ` by ${formatDate(inv.dueDate)}` : ""}`,
-    b.upiId && balance > 0 ? `UPI: ${b.upiId}` : "",
+    `Total: ${formatCurrency(total, false, cur)} (including GST)`,
+    paid ? `Paid so far: ${formatCurrency(paid, false, cur)}` : "",
+    `Balance due: ${formatCurrency(balance, false, cur)}${inv.dueDate && balance > 0 ? ` by ${formatDate(inv.dueDate)}` : ""}`,
+    b.upiId && balance > 0 && !isForeign(cur) ? `UPI: ${b.upiId}` : "",
     "",
     "Thank you,",
     b.name,
@@ -85,7 +87,7 @@ function InvoiceDetail({ id }: { id: string }) {
               {status && <Badge tone={status.tone}>{status.label}</Badge>}
             </div>
             <p className="mt-1 text-sm text-muted">
-              {String(inv.clientIdLabel ?? "—")} · {formatCurrency(total)} · balance {formatCurrency(balance)}
+              {String(inv.clientIdLabel ?? "—")} · {formatCurrency(total, false, cur)} · balance {formatCurrency(balance, false, cur)}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -143,6 +145,7 @@ function InvoiceDetail({ id }: { id: string }) {
 
 function InvoiceSheet({ inv, client, payments }: { inv: BaseRecord; client: BaseRecord | null; payments: BaseRecord[] | null }) {
   const b = useSettings().business;
+  const cur = currencyOf(inv);
   const items = (inv.items as LineItem[] | undefined) ?? [];
   const legacy = !items.length;
   const rows: LineItem[] = legacy
@@ -210,9 +213,9 @@ function InvoiceSheet({ inv, client, payments }: { inv: BaseRecord; client: Base
                   {it.description && <p className="mt-0.5 text-xs whitespace-pre-line text-slate-500">{it.description}</p>}
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">{it.qty}{it.unit ? ` ${it.unit}` : ""}</td>
-                <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(it.rate)}</td>
+                <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(it.rate, false, cur)}</td>
                 <td className="px-3 py-3 text-right tabular-nums">{it.taxRate}%</td>
-                <td className="px-3 py-3 text-right font-medium tabular-nums text-slate-900">{formatCurrency(it.amount)}</td>
+                <td className="px-3 py-3 text-right font-medium tabular-nums text-slate-900">{formatCurrency(it.amount, false, cur)}</td>
               </tr>
             ))}
           </tbody>
@@ -222,10 +225,10 @@ function InvoiceSheet({ inv, client, payments }: { inv: BaseRecord; client: Base
       <div className="mt-4 flex flex-col-reverse gap-6 sm:flex-row sm:items-end sm:justify-between">
         <p className="max-w-sm text-sm text-slate-600">
           <span className="block text-xs font-semibold tracking-wide text-slate-500 uppercase">Amount in words</span>
-          {amountInWords(total)}
+          {amountInWords(total, cur)}
         </p>
         <div className="flex w-full max-w-xs flex-col gap-3 self-end">
-          <AmountRows
+          <AmountRows currency={cur}
             rows={[
               { label: "Subtotal", value: subtotal },
               ...(discount ? [{ label: "Discount", value: -discount }] : []),
@@ -234,7 +237,7 @@ function InvoiceSheet({ inv, client, payments }: { inv: BaseRecord; client: Base
             ]}
           />
           {(paid > 0 || inv.status !== "draft") && (
-            <AmountRows
+            <AmountRows currency={cur}
               className="rounded-xl bg-slate-50 p-3"
               rows={[
                 { label: "Paid", value: paid },
@@ -257,7 +260,7 @@ function InvoiceSheet({ inv, client, payments }: { inv: BaseRecord; client: Base
                     <Link href={`/finance/payments/view?id=${p.id}`} className="hover:underline print:no-underline">{String(p.receiptNumber ?? "Receipt")}</Link>
                   </td>
                   <td className="py-2 pr-3 text-slate-600">{[p.mode, p.reference].filter(Boolean).join(" · ")}</td>
-                  <td className="py-2 text-right font-medium tabular-nums text-slate-900">{formatCurrency(p.amount)}</td>
+                  <td className="py-2 text-right font-medium tabular-nums text-slate-900">{formatCurrency(p.amount, false, cur)}</td>
                 </tr>
               ))}
             </tbody>
@@ -274,7 +277,7 @@ function InvoiceSheet({ inv, client, payments }: { inv: BaseRecord; client: Base
 
       {/* Bank details and the signature stay together at the end, never split across pages. */}
       <div className="print-keep">
-        {balance > 0 && <PaymentDetails />}
+        {balance > 0 && <PaymentDetails currency={cur} />}
         <Signatory signatory={inv.signatory} />
       </div>
     </Sheet>

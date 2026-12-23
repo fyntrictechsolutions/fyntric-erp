@@ -18,6 +18,7 @@ import { updateRecord } from "@/lib/records";
 import { SignatoryBar } from "@/components/common/Signature";
 import { amountInWords } from "@/lib/amountInWords";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { currencyOf } from "@/lib/currency";
 import { joinLines, mailHref, whatsAppHref } from "@/lib/share";
 import type { BaseRecord } from "@/types";
 import { AmountRows, Sheet, SheetHeader, SheetLabel, Signatory } from "./DocSheet";
@@ -53,6 +54,7 @@ function PaymentDetail({ id }: { id: string }) {
 
   if (loading) return <Loading />;
   if (!pay) return <NotFound what="payment" />;
+  const cur = currencyOf(pay);
 
   const b = settings.business;
   const access = moduleAccess(paymentsModule, profile);
@@ -77,11 +79,11 @@ function PaymentDetail({ id }: { id: string }) {
     `Hello ${String(party?.contactPerson || partyName)},`,
     "",
     received
-      ? `We have received ${formatCurrency(amount)} on ${formatDate(pay.date)}${pay.mode ? ` by ${String(pay.mode)}` : ""}${pay.reference ? ` (ref ${String(pay.reference)})` : ""}. Thank you!`
-      : `We have paid ${formatCurrency(amount)} on ${formatDate(pay.date)}${pay.mode ? ` by ${String(pay.mode)}` : ""}${pay.reference ? ` (ref ${String(pay.reference)})` : ""} against your bill ${docNo}.`,
+      ? `We have received ${formatCurrency(amount, false, cur)} on ${formatDate(pay.date)}${pay.mode ? ` by ${String(pay.mode)}` : ""}${pay.reference ? ` (ref ${String(pay.reference)})` : ""}. Thank you!`
+      : `We have paid ${formatCurrency(amount, false, cur)} on ${formatDate(pay.date)}${pay.mode ? ` by ${String(pay.mode)}` : ""}${pay.reference ? ` (ref ${String(pay.reference)})` : ""} against your bill ${docNo}.`,
     `Receipt no.: ${no}`,
     ...(showSummary
-      ? ["", `${received ? `Invoice ${docNo}` : `Bill ${docNo}`}${project ? ` (${project})` : ""}`, `Total: ${formatCurrency(total)}`, `Paid so far: ${formatCurrency(paidSoFar)}`, `Balance: ${formatCurrency(balance)}`]
+      ? ["", `${received ? `Invoice ${docNo}` : `Bill ${docNo}`}${project ? ` (${project})` : ""}`, `Total: ${formatCurrency(total, false, cur)}`, `Paid so far: ${formatCurrency(paidSoFar, false, cur)}`, `Balance: ${formatCurrency(balance, false, cur)}`]
       : []),
     "",
     b.name,
@@ -96,7 +98,7 @@ function PaymentDetail({ id }: { id: string }) {
           <div>
             <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">{received ? "Receipt" : "Payment"} {no}</h1>
             <p className="mt-1 text-sm text-muted">
-              {formatCurrency(amount)} {received ? "from" : "to"} {partyName} · {formatDate(pay.date)}
+              {formatCurrency(amount, false, cur)} {received ? "from" : "to"} {partyName} · {formatDate(pay.date)}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -137,8 +139,8 @@ function PaymentDetail({ id }: { id: string }) {
 
           <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-5">
             <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Amount {received ? "received" : "paid"}</p>
-            <p className="mt-1 text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">{formatCurrency(amount)}</p>
-            <p className="mt-1 text-sm text-slate-600">{amountInWords(amount)}</p>
+            <p className="mt-1 text-3xl font-semibold tracking-tight text-slate-900 tabular-nums">{formatCurrency(amount, false, cur)}</p>
+            <p className="mt-1 text-sm text-slate-600">{amountInWords(amount, cur)}</p>
           </div>
 
           <dl className="mt-6 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
@@ -168,7 +170,7 @@ function PaymentDetail({ id }: { id: string }) {
                     {earlier.map((p) => (
                       <li key={p.id} className="flex justify-between gap-4">
                         <span>{formatDate(p.date)} · {receiptNo(p)}</span>
-                        <span className="tabular-nums">{formatCurrency(p.amount)}</span>
+                        <span className="tabular-nums">{formatCurrency(p.amount, false, cur)}</span>
                       </li>
                     ))}
                   </ul>
@@ -182,10 +184,10 @@ function PaymentDetail({ id }: { id: string }) {
               )}
             </div>
             <div className="flex sm:justify-end">
-              <AmountRows
+              <AmountRows currency={cur}
                 rows={[
                   { label: received ? "Total value (incl. GST)" : "Bill total", value: total, hint: docNo ? `${received ? "Invoice" : "Bill"} ${docNo}` : undefined },
-                  { label: "Paid till date", value: paidSoFar, hint: earlier.length ? `Including this ${formatCurrency(amount)}` : undefined },
+                  { label: "Paid till date", value: paidSoFar, hint: earlier.length ? `Including this ${formatCurrency(amount, false, cur)}` : undefined },
                   { label: balance > 0 ? "Balance to pay" : "Balance", value: Math.max(balance, 0), strong: true },
                 ]}
               />

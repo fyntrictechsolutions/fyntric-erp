@@ -5,12 +5,25 @@ import { Button } from "@/components/ui/Button";
 import { inputClasses, labelClasses } from "@/components/ui/fieldStyles";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/format";
+import { currencySymbol } from "@/lib/currency";
 import { blockHours, blockTotal, NEW_SERVICE_BLOCK, type CostBlock, type CostRow, type Milestone } from "@/lib/salesDocs";
 
 const iconButton = "rounded p-1 text-subtle hover:text-foreground disabled:opacity-30";
 
 /** Payment milestones as label + percentage rows. */
-export function MilestonesEditor({ value, onChange, idPrefix = "ms", base }: { value: Milestone[]; onChange: (v: Milestone[]) => void; idPrefix?: string; base?: number | null }) {
+export function MilestonesEditor({
+  value,
+  onChange,
+  idPrefix = "ms",
+  base,
+  currency = "INR",
+}: {
+  value: Milestone[];
+  onChange: (v: Milestone[]) => void;
+  idPrefix?: string;
+  base?: number | null;
+  currency?: string;
+}) {
   const sum = value.reduce((t, m) => t + (Number(m.percent) || 0), 0);
   const set = (i: number, patch: Partial<Milestone>) => onChange(value.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   return (
@@ -23,7 +36,7 @@ export function MilestonesEditor({ value, onChange, idPrefix = "ms", base }: { v
               <input type="number" min={0} max={100} className={cn(inputClasses, "pr-6")} value={m.percent} onChange={(e) => set(i, { percent: Number(e.target.value) })} aria-label={`${idPrefix} milestone ${i + 1} percent`} />
               <span className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-sm text-subtle">%</span>
             </div>
-            {base !== undefined && base !== null && <span className="hidden w-24 shrink-0 text-right text-xs text-subtle tabular-nums sm:block">{formatCurrency(Math.round((base * (Number(m.percent) || 0)) / 100))}</span>}
+            {base !== undefined && base !== null && <span className="hidden w-24 shrink-0 text-right text-xs text-subtle tabular-nums sm:block">{formatCurrency(Math.round((base * (Number(m.percent) || 0)) / 100), false, currency)}</span>}
             <button type="button" onClick={() => onChange(value.filter((_, j) => j !== i))} className={cn(iconButton, "hover:text-red-600")} aria-label="Remove milestone"><Trash2 className="size-4" /></button>
           </div>
         ))}
@@ -40,7 +53,7 @@ export function MilestonesEditor({ value, onChange, idPrefix = "ms", base }: { v
  * Hourly pricing: the development block plus any separate services, each with its rate, task-wise hours
  * (with group headings such as "A. Project management") and its own payment milestones.
  */
-export function CostBlocksEditor({ value, onChange }: { value: CostBlock[]; onChange: (v: CostBlock[]) => void }) {
+export function CostBlocksEditor({ value, onChange, currency = "INR" }: { value: CostBlock[]; onChange: (v: CostBlock[]) => void; currency?: string }) {
   const setBlock = (bi: number, patch: Partial<CostBlock>) => onChange(value.map((b, j) => (j === bi ? { ...b, ...patch } : b)));
   const setRows = (bi: number, rows: CostRow[]) => setBlock(bi, { rows });
   const grand = value.reduce((t, b) => t + blockTotal(b), 0);
@@ -67,7 +80,7 @@ export function CostBlocksEditor({ value, onChange }: { value: CostBlock[]; onCh
                 <input id={`cb-sum-${bi}`} className={inputClasses} value={b.summary} onChange={(e) => setBlock(bi, { summary: e.target.value })} placeholder="Development, branding and AI features" />
               </div>
               <div>
-                <label className={labelClasses} htmlFor={`cb-rate-${bi}`}>Rate / hour (₹)</label>
+                <label className={labelClasses} htmlFor={`cb-rate-${bi}`}>Rate / hour ({currencySymbol(currency)})</label>
                 <input id={`cb-rate-${bi}`} type="number" min={0} className={inputClasses} value={b.rate} onChange={(e) => setBlock(bi, { rate: Number(e.target.value) })} />
               </div>
             </div>
@@ -105,7 +118,7 @@ export function CostBlocksEditor({ value, onChange }: { value: CostBlock[]; onCh
                             <td className="py-1 pr-2">
                               <input type="number" min={0} className={inputClasses} value={r.rate ?? ""} placeholder={String(b.rate)} onChange={(e) => setRow(ri, { rate: e.target.value === "" ? null : Number(e.target.value) })} aria-label={`Own rate for task ${ri + 1}`} />
                             </td>
-                            <td className="py-1 pr-2 text-right text-foreground tabular-nums">{formatCurrency((Number(r.hours) || 0) * rate)}</td>
+                            <td className="py-1 pr-2 text-right text-foreground tabular-nums">{formatCurrency((Number(r.hours) || 0) * rate, false, currency)}</td>
                           </>
                         )}
                         <td className="py-1 whitespace-nowrap">
@@ -123,13 +136,13 @@ export function CostBlocksEditor({ value, onChange }: { value: CostBlock[]; onCh
               <Button variant="secondary" size="sm" onClick={() => setRows(bi, [...rows, { task: "", hours: 0 }])}><Plus className="size-4" /> Add task</Button>
               <Button variant="secondary" size="sm" onClick={() => setRows(bi, [...rows, { task: "", heading: true }])}><Heading className="size-4" /> Add group heading</Button>
               <span className="ml-auto text-sm text-foreground tabular-nums">
-                {blockHours(b)} hours · <strong>{formatCurrency(blockTotal(b))}</strong>
+                {blockHours(b)} hours · <strong>{formatCurrency(blockTotal(b), false, currency)}</strong>
               </span>
             </div>
 
             <div className="mt-4">
               <p className={labelClasses}>Payment milestones for this part</p>
-              <MilestonesEditor idPrefix={`Part ${bi + 1}`} value={b.milestones ?? []} onChange={(milestones) => setBlock(bi, { milestones })} base={blockTotal(b)} />
+              <MilestonesEditor idPrefix={`Part ${bi + 1}`} value={b.milestones ?? []} onChange={(milestones) => setBlock(bi, { milestones })} base={blockTotal(b)} currency={currency} />
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-sm text-body">
@@ -150,7 +163,7 @@ export function CostBlocksEditor({ value, onChange }: { value: CostBlock[]; onCh
           <Plus className="size-4" /> Add separate service (e.g. data upload)
         </Button>
         <span className="text-sm text-foreground">
-          Total project cost <strong className="tabular-nums">{formatCurrency(grand)}</strong>
+          Total project cost <strong className="tabular-nums">{formatCurrency(grand, false, currency)}</strong>
         </span>
       </div>
     </div>

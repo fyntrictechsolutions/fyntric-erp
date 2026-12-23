@@ -18,6 +18,7 @@ import { useLiveQuery, useRecordsWhere } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { db } from "@/lib/firebase";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { currencyOf } from "@/lib/currency";
 import type { BaseRecord } from "@/types";
 import { ProposalImportDialog } from "./ProposalImport";
 import { createDealDoc, DEAL_KINDS, KINDS, statusLabel, statusTone, type DealContext, type DocKind, type SalesDoc } from "@/lib/salesDocs";
@@ -41,6 +42,7 @@ export interface Entry {
   title: string;
   sub: string;
   amount?: unknown;
+  currency?: string;
   badge?: { label: string; tone: Tone };
   at: number;
 }
@@ -68,6 +70,7 @@ export function estimateEntry(e: BaseRecord): Entry {
     title: e.title ? String(e.title) : `${estimatesModule.singular} ${String(e.estimateNumber ?? "")}`.trim(),
     sub: [estimatesModule.singular, e.estimateNumber, e.leadIdLabel, formatDate(e.issueDate)].filter(Boolean).map(String).join(" · "),
     amount: e.total,
+    currency: currencyOf(e),
     badge: st ? { label: st.label, tone: (st.tone ?? "neutral") as Tone } : undefined,
     at: when(e, e.issueDate),
   };
@@ -84,6 +87,7 @@ export function invoiceEntry(inv: BaseRecord, showProject = true): Entry {
     title: `Invoice ${String(inv.invoiceNumber ?? "")}`.trim(),
     sub: ["Invoice", inv.clientIdLabel, showProject ? inv.projectIdLabel : null, formatDate(inv.issueDate)].filter(Boolean).map(String).join(" · "),
     amount: inv.total,
+    currency: currencyOf(inv),
     badge: st ? { label: st.label, tone: (st.tone ?? "neutral") as Tone } : undefined,
     at: when(inv, inv.issueDate),
   };
@@ -100,7 +104,7 @@ export function EntryRow({ d }: { d: Entry }) {
           <p className="truncate font-medium text-foreground">{d.title}</p>
           <p className="text-xs text-muted">{d.sub}</p>
         </div>
-        {d.amount !== undefined && d.amount !== null && <span className="hidden text-sm tabular-nums text-foreground sm:inline">{formatCurrency(d.amount)}</span>}
+        {d.amount !== undefined && d.amount !== null && <span className="hidden text-sm tabular-nums text-foreground sm:inline">{formatCurrency(d.amount, false, d.currency)}</span>}
         {d.badge && <Badge tone={d.badge.tone}>{d.badge.label}</Badge>}
         <ChevronRight className="size-4 shrink-0 text-subtle" aria-hidden />
       </Link>

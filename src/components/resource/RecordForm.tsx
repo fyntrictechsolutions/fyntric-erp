@@ -263,7 +263,14 @@ function FieldInput({
         />
       );
     case "items":
-      return <LineItemsEditor value={Array.isArray(raw) ? raw : []} onChange={(items) => set({ [field.name]: items })} />;
+      return (
+        <LineItemsEditor
+          value={Array.isArray(raw) ? raw : []}
+          onChange={(items) => set({ [field.name]: items })}
+          currency={typeof values.currency === "string" ? values.currency : undefined}
+          fxRate={values.fxRate}
+        />
+      );
     case "number":
     case "currency":
     case "percent":

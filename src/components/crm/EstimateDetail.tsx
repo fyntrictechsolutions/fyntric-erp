@@ -22,6 +22,7 @@ import { useRecord } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { currencyOf, isForeign } from "@/lib/currency";
 import { discountsOf, groupedTotals } from "@/lib/lineItems";
 import { deleteRecord, updateRecord } from "@/lib/records";
 import { phoneForWhatsApp } from "@/lib/share";
@@ -34,6 +35,7 @@ export function EstimateDetailPage() {
 }
 
 function summaryText(est: BaseRecord, lead: BaseRecord | null, businessName: string) {
+  const cur = currencyOf(est);
   const groups = groupedTotals(est.items as LineItem[] | undefined, discountsOf(est));
   const several = groups.length > 1 || groups[0]?.key !== "once";
   const lines = [
@@ -42,8 +44,8 @@ function summaryText(est: BaseRecord, lead: BaseRecord | null, businessName: str
     `Here is our quick estimate ${est.estimateNumber ?? ""}${est.title ? ` for ${est.title}` : ""}:`,
     ...groups.flatMap((g) => [
       ...(several ? ["", `${g.label}:`] : []),
-      ...g.items.map(({ item: i }) => `• ${i.name}${i.qty > 1 ? ` × ${i.qty}` : ""}: ${formatCurrency(i.amount)}`),
-      `${several ? `${g.short} total` : "Total"}: ${formatCurrency(g.total)}${g.per} (including GST)`,
+      ...g.items.map(({ item: i }) => `• ${i.name}${i.qty > 1 ? ` × ${i.qty}` : ""}: ${formatCurrency(i.amount, false, cur)}`),
+      `${several ? `${g.short} total` : "Total"}: ${formatCurrency(g.total, false, cur)}${g.per} (including GST)`,
     ]),
     est.validUntil ? `Valid until: ${formatDate(est.validUntil)}` : "",
     "",
@@ -160,6 +162,7 @@ function EstimateDetail({ id }: { id: string }) {
 
 /** The estimate as a paper document: always light, so it prints the same in either theme. */
 function EstimateSheet({ est, lead }: { est: BaseRecord; lead: BaseRecord | null }) {
+  const cur = currencyOf(est);
   const settings = useSettings();
   const b = settings.business;
   const groups = groupedTotals(est.items as LineItem[] | undefined, discountsOf(est));
@@ -226,9 +229,9 @@ function EstimateSheet({ est, lead }: { est: BaseRecord; lead: BaseRecord | null
                       {it.description && <p className="mt-0.5 text-xs whitespace-pre-line text-slate-500">{it.description}</p>}
                     </td>
                     <td className="px-3 py-3 text-right tabular-nums">{it.qty}{it.unit ? ` ${it.unit}` : ""}</td>
-                    <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(it.rate)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{formatCurrency(it.rate, false, cur)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{it.taxRate}%</td>
-                    <td className="px-3 py-3 text-right font-medium tabular-nums text-slate-900">{formatCurrency(it.amount)}</td>
+                    <td className="px-3 py-3 text-right font-medium tabular-nums text-slate-900">{formatCurrency(it.amount, false, cur)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -238,21 +241,21 @@ function EstimateSheet({ est, lead }: { est: BaseRecord; lead: BaseRecord | null
             <dl className="w-full max-w-xs space-y-1.5 text-sm">
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Subtotal</dt>
-                <dd className="tabular-nums">{formatCurrency(g.subtotal)}</dd>
+                <dd className="tabular-nums">{formatCurrency(g.subtotal, false, cur)}</dd>
               </div>
               {g.discount > 0 && (
                 <div className="flex justify-between gap-4">
                   <dt className="text-slate-500">Discount</dt>
-                  <dd className="tabular-nums">{formatCurrency(-g.discount)}</dd>
+                  <dd className="tabular-nums">{formatCurrency(-g.discount, false, cur)}</dd>
                 </div>
               )}
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">GST</dt>
-                <dd className="tabular-nums">{formatCurrency(g.taxTotal)}</dd>
+                <dd className="tabular-nums">{formatCurrency(g.taxTotal, false, cur)}</dd>
               </div>
               <div className="flex justify-between gap-4 border-t border-slate-200 pt-2 text-base font-semibold text-slate-900">
                 <dt>{several ? `${g.short} total` : "Total"}</dt>
-                <dd className="tabular-nums">{formatCurrency(g.total)}{g.per && <span className="text-sm font-normal text-slate-500">{g.per}</span>}</dd>
+                <dd className="tabular-nums">{formatCurrency(g.total, false, cur)}{g.per && <span className="text-sm font-normal text-slate-500">{g.per}</span>}</dd>
               </div>
             </dl>
           </div>
@@ -267,7 +270,7 @@ function EstimateSheet({ est, lead }: { est: BaseRecord; lead: BaseRecord | null
               {groups.map((g) => (
                 <div key={g.key} className="flex justify-between gap-4">
                   <dt className="text-slate-600">{g.short}</dt>
-                  <dd className="font-semibold whitespace-nowrap tabular-nums text-slate-900">{formatCurrency(g.total)}{g.per && <span className="font-normal text-slate-500">{g.per}</span>}</dd>
+                  <dd className="font-semibold whitespace-nowrap tabular-nums text-slate-900">{formatCurrency(g.total, false, cur)}{g.per && <span className="font-normal text-slate-500">{g.per}</span>}</dd>
                 </div>
               ))}
             </dl>
@@ -292,13 +295,13 @@ function EstimateSheet({ est, lead }: { est: BaseRecord; lead: BaseRecord | null
         </section>
       )}
 
-      {(b.upiId || b.accountNumber) && (
+      {((b.upiId && !isForeign(cur)) || b.accountNumber) && (
         <section className="mt-6 border-t border-slate-200 pt-6 text-sm text-slate-600">
           <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Payment details</p>
-          {b.upiId && <p className="mt-1">UPI: {b.upiId}</p>}
+          {b.upiId && !isForeign(cur) && <p className="mt-1">UPI: {b.upiId}</p>}
           {b.accountNumber && (
             <p className="mt-1">
-              {[b.accountName, b.bankName, `A/c ${b.accountNumber}`, b.ifsc && `IFSC ${b.ifsc}`].filter(Boolean).join(" · ")}
+              {[b.accountName, b.bankName, `A/c ${b.accountNumber}`, b.ifsc && `IFSC ${b.ifsc}`, isForeign(cur) && b.swift && `SWIFT ${b.swift}`].filter(Boolean).join(" · ")}
             </p>
           )}
         </section>

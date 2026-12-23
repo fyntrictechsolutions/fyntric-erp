@@ -1,3 +1,4 @@
+import { CURRENCIES, currencyOf, formatMoney } from "@/lib/currency";
 import { invoicesModule, recurringModule } from "@/config/modules/finance";
 import { addDays, docNumber } from "@/config/modules/options";
 import { estimatesModule, ESTIMATE_STATUS } from "@/config/modules/sales";
@@ -73,9 +74,25 @@ const invoiceOut = (i: Data & { id: string }, origin: string) => ({
   total: money(i.total),
   paid: money(i.amountPaid),
   balance: money(i.balance),
+  currency: currencyOf(i),
   status: i.status,
   link: `${origin}/finance/invoices/view?id=${i.id}`,
 });
+
+const CURRENCY_ARGS = {
+  currency: { type: "string", enum: CURRENCIES.map((c) => c.code), description: "Currency of every amount (default INR)" },
+  fxRate: { type: "number", exclusiveMinimum: 0, description: "Rupees for 1 unit of the currency. Required when currency isn't INR (reports and the dashboard show everything in ₹)." },
+} as const;
+
+/** The currency and exchange rate given (or inherited), checked like the app's form. */
+function currencyArgs(args: Record<string, unknown>, inherited?: Data): { currency: string; fxRate: number | null } {
+  const raw = str(args.currency).trim().toUpperCase() || (inherited ? currencyOf(inherited) : "INR");
+  if (!CURRENCIES.some((c) => c.code === raw)) throw new Error(`Unknown currency ${raw}. Use one of ${CURRENCIES.map((c) => c.code).join(", ")}.`);
+  if (raw === "INR") return { currency: raw, fxRate: null };
+  const rate = has(args, "fxRate") ? Number(args.fxRate) : inherited && currencyOf(inherited) === raw ? Number(inherited.fxRate) || 0 : 0;
+  if (!(rate > 0)) throw new Error(`Give fxRate: how many rupees 1 ${raw} is worth, for reports in ₹.`);
+  return { currency: raw, fxRate: rate };
+}
 
 async function settings(ctx: ToolContext) {
   const [business, app] = await Promise.all([settingsOf(ctx.fs, "business", DEFAULT_BUSINESS), settingsOf(ctx.fs, "app", DEFAULT_APP)]);
@@ -121,9 +138,10 @@ export const MONEY_TOOLS: Tool[] = [
         leadId: { type: "string" },
         title: { type: "string", description: "e.g. Website redesign" },
         items: { type: "array", items: ITEM_SCHEMA, minItems: 1 },
-        discountOnce: { type: "number", description: "₹ off the one-time total, before GST" },
-        discountAnnually: { type: "number", description: "₹ off each year's charge, before GST" },
-        discountMonthly: { type: "number", description: "₹ off each month's charge, before GST" },
+        discountOnce: { type: "number", description: "Off the one-time total, before GST (in the estimate's currency)" },
+        discountAnnually: { type: "number", description: "Off each year's charge, before GST" },
+        discountMonthly: { type: "number", description: "Off each month's charge, before GST" },
+        ...CURRENCY_ARGS,
         issueDate: DATE,
         validUntil: DATE,
         notes: { type: "string", description: "Notes for the client" },
@@ -148,6 +166,7 @@ export const MONEY_TOOLS: Tool[] = [
         items,
         notes: str(args.notes),
         terms: has(args, "terms") ? str(args.terms) : s.app.estimateTerms,
+        ...currencyArgs(args),
       };
       for (const g of BILLING_GROUPS) input[DISCOUNT_FIELDS[g.key]] = has(args, DISCOUNT_FIELDS[g.key]) ? Number(args[DISCOUNT_FIELDS[g.key]]) : null;
       const data = estimatesModule.beforeSave!(input, saveCtx(s)) as Data;
@@ -240,7 +259,8 @@ export const MONEY_TOOLS: Tool[] = [
         recurringId: { type: "string" },
         recurringFirstDue: { ...DATE, description: "With estimateId: first billing date for its yearly / monthly lines. Leave out to not schedule them." },
         items: { type: "array", items: ITEM_SCHEMA },
-        discount: { type: "number", description: "₹ off before GST (one-time lines)" },
+        discount: { type: "number", description: "Off before GST (one-time lines), in the invoice's currency" },
+        ...CURRENCY_ARGS,
         issueDate: DATE,
         dueDate: DATE,
         notes: { type: "string" },
@@ -262,6 +282,7 @@ export const MONEY_TOOLS: Tool[] = [
         pending = groups.filter((g) => g.key !== "once").map((g) => ({ frequency: g.key as Frequency, items: g.items.map((x) => ({ ...x.item })), discount: g.discount }));
         Object.assign(v, { estimateId: est.id, estimateIdLabel: est.estimateNumber ?? null, items: once ? once.items.map((x) => ({ ...x.item })) : [], discount: once?.discount || null });
         if (!str(args.notes) && est.notes) v.notes = est.notes;
+        Object.assign(v, { currencyFrom: est.currency ?? null, fxRateFrom: est.fxRate ?? null });
         if (!once) extra.push(`${String(est.estimateNumber)} has no one-time charges.`);
         const lead = est.leadId ? await ifAllowed(() => ctx.fs.get(`leads/${String(est.leadId)}`)) : null;
         if (!str(args.clientId) && lead?.clientId) Object.assign(v, { clientId: lead.clientId, clientIdLabel: lead.clientIdLabel ?? null });
@@ -281,6 +302,11 @@ export const MONEY_TOOLS: Tool[] = [
         });
         extra.push(`Billed ${String(recurring.title)} for ${periodLabel(start, recurring.frequency)}; its next billing date moves to ${nextDueAfter(start, recurring.frequency)}.`);
       }
+      // From an estimate or recurring charge, the invoice keeps its currency unless another is given.
+      const source = (str(args.estimateId) ? { currency: v.currencyFrom, fxRate: v.fxRateFrom } : recurring) as Data | null;
+      delete v.currencyFrom;
+      delete v.fxRateFrom;
+      Object.assign(v, currencyArgs(args, source ?? undefined));
       if (Array.isArray(args.items) && args.items.length) v.items = itemsOf(args.items, s.app.defaultTaxRate);
       if (has(args, "discount")) v.discount = Number(args.discount);
       if (!Array.isArray(v.items) || !(v.items as unknown[]).length) throw new Error("Add at least one item (or give an estimate or recurring charge with lines).");
@@ -356,6 +382,7 @@ export const MONEY_TOOLS: Tool[] = [
         mode: { type: "string", description: `Usual values: ${DEFAULT_LISTS.paymentModes.join(", ")}` },
         reference: { type: "string", description: "Transaction / UTR number" },
         notes: { type: "string" },
+        fxRate: { type: "number", exclusiveMinimum: 0, description: "Foreign-currency invoices: rupees actually received for 1 unit. Defaults to the invoice's rate." },
       },
       required: ["invoiceId", "amount"],
     },
@@ -369,7 +396,7 @@ export const MONEY_TOOLS: Tool[] = [
       const paidBefore = round2(existing.reduce((t, p) => t + (Number(p.amount) || 0), 0));
       const total = Number(inv.total) || 0;
       const due = round2(total - paidBefore);
-      if (amount > due + 0.009) throw new Error(due > 0 ? `That's more than the balance due of ₹${due} on ${String(inv.invoiceNumber)}. Check the amount.` : "This invoice is already fully paid.");
+      if (amount > due + 0.009) throw new Error(due > 0 ? `That's more than the balance due of ${formatMoney(due, currencyOf(inv))} on ${String(inv.invoiceNumber)}. Check the amount.` : "This invoice is already fully paid.");
       const date = str(args.date) || local().date;
       const payment: Data = {
         direction: "received",
@@ -381,6 +408,8 @@ export const MONEY_TOOLS: Tool[] = [
         receiptNumber: docNumber("RCT"),
         date,
         amount,
+        // In the invoice's currency.
+        ...currencyArgs({ fxRate: args.fxRate }, inv),
         mode: str(args.mode) || "Bank transfer",
         ...pick(args, ["reference", "notes"]),
         ...stamp(ctx.actor),
@@ -397,7 +426,7 @@ export const MONEY_TOOLS: Tool[] = [
         ctx.fs.patch(`invoices/${inv.id}`, invPatch),
       ]);
       return {
-        recorded: { id: pid, receiptNumber: payment.receiptNumber, amount, date, link: `${ctx.origin}/finance/payments/view?id=${pid}` },
+        recorded: { id: pid, receiptNumber: payment.receiptNumber, amount, currency: payment.currency, date, link: `${ctx.origin}/finance/payments/view?id=${pid}` },
         invoice: { number: inv.invoiceNumber, paid, balance, status, link: `${ctx.origin}/finance/invoices/view?id=${inv.id}` },
       };
     },

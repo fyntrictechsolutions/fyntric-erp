@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/Badge";
 import type { FieldDefinition, LineItem } from "@/config/modules";
 import { discountsOf, groupedTotals } from "@/lib/lineItems";
 import { asList, formatCurrency, formatDate } from "@/lib/format";
+import { currencyOf } from "@/lib/currency";
 import type { BaseRecord } from "@/types";
 
 /** Shows one field of a record the way it should read in a table or detail view. */
@@ -40,14 +41,14 @@ export function FieldValue({ field, record }: { field: FieldDefinition; record: 
             <span className="block space-y-0.5 tabular-nums whitespace-nowrap">
               {groups.map((g) => (
                 <span key={g.key} className="block">
-                  {formatCurrency(g.total)}
+                  {formatCurrency(g.total, false, currencyOf(record))}
                   {g.per && <span className="text-xs text-muted">{g.per}</span>}
                 </span>
               ))}
             </span>
           );
       }
-      return value === undefined || value === null || value === "" ? empty : <span className="tabular-nums">{formatCurrency(value)}</span>;
+      return value === undefined || value === null || value === "" ? empty : <span className="tabular-nums">{formatCurrency(value, false, currencyOf(record))}</span>;
     case "date":
       return value ? <span className="whitespace-nowrap">{formatDate(value)}</span> : empty;
     case "percent":
