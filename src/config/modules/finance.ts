@@ -6,7 +6,8 @@ import { recalcPaid } from "@/lib/payments";
 import { discountedTotals, discountsOf, groupedTotals } from "@/lib/lineItems";
 import { createRecord, updateRecord } from "@/lib/records";
 import { linesForPeriod, nextDueAfter, periodLabel, type Frequency } from "@/lib/recurring";
-import { docNumber } from "./options";
+import { currencyField, docNumber, fxRateField } from "./options";
+import { currencyOf } from "@/lib/currency";
 import type { FieldDefinition, LineItem, ModuleDefinition, SelectOption } from "./types";
 
 /** Recurring lines an estimate's invoice left out, ready to become billing schedules. */
@@ -47,9 +48,11 @@ const fromEstimate: FieldDefinition = {
       notes: estimate.notes ?? "",
       pendingRecurring: pending,
       scheduleRecurring: pending.length > 0,
+      currency: currencyOf(estimate),
+      fxRate: estimate.fxRate ?? "",
     };
     const number = String(estimate.estimateNumber || "the quick estimate");
-    const left = pending.flatMap((g) => g.items.map((it) => `${it.name} (${formatCurrency(it.amount)} + GST ${perLabel(g.frequency)})`));
+    const left = pending.flatMap((g) => g.items.map((it) => `${it.name} (${formatCurrency(it.amount, false, currencyOf(estimate))} + GST ${perLabel(g.frequency)})`));
     const parts = [
       once ? `Filled in the one-time charges from ${number}.` : `${number} has no one-time charges, so add this invoice's items yourself.`,
       left.length ? `Not billed today: ${left.join(", ")}. Tick below to add ${left.length === 1 ? "it" : "them"} to Recurring billing.` : "",
@@ -92,6 +95,8 @@ const fromRecurring: FieldDefinition = {
         projectId: r.projectId ?? "",
         projectIdLabel: r.projectIdLabel ?? "",
         recurringPeriodStart: start,
+        currency: currencyOf(r),
+        fxRate: r.fxRate ?? "",
       },
       note: `Filled in for ${String(r.title || "this charge")}, ${periodLabel(start, r.frequency)}. Saving the invoice moves the next billing date to ${formatDate(nextDueAfter(start, r.frequency))}.`,
     };
@@ -146,8 +151,10 @@ export const invoicesModule: ModuleDefinition = {
     { name: "projectId", label: "Project", type: "reference", reference: { module: "projects", labelField: "name" } },
     { name: "issueDate", label: "Issue date", type: "date", required: true, defaultValue: todayISO },
     { name: "dueDate", label: "Due date", type: "date" },
+    currencyField,
+    fxRateField,
     { name: "items", label: "Items", type: "items", wide: true },
-    { name: "discount", label: "Discount (₹, before GST)", type: "currency", min: 0, showWhen: hasItems },
+    { name: "discount", label: "Discount (before GST)", type: "currency", min: 0, showWhen: hasItems },
     // Invoices made before line items existed keep a single amount and GST rate.
     { name: "amount", label: "Amount (before GST)", type: "currency", min: 0, showWhen: isLegacy },
     { name: "taxRate", label: "GST (%)", type: "percent", min: 0, max: 100, showWhen: isLegacy },
@@ -212,6 +219,8 @@ export const invoicesModule: ModuleDefinition = {
       amountPaid: paid,
       balance,
       status,
+      currency: currencyOf(data),
+      fxRate: currencyOf(data) === "INR" ? null : data.fxRate,
     };
   },
   afterCreate: async (id, data, { profile, settings }) => {
@@ -249,6 +258,8 @@ export const invoicesModule: ModuleDefinition = {
             estimateIdLabel: data.estimateIdLabel ?? null,
             fromInvoiceId: id,
             fromInvoiceNumber: data.invoiceNumber ?? null,
+            currency: currencyOf(data),
+            fxRate: data.fxRate ?? null,
           },
           { settings, profile },
         );
@@ -289,8 +300,10 @@ export const recurringModule: ModuleDefinition = {
       required: true,
       help: "When the next invoice should go out. The dashboard reminds you two weeks before.",
     },
+    currencyField,
+    fxRateField,
     { name: "items", label: "Items billed each time", type: "items", wide: true },
-    { name: "discount", label: "Discount each time (₹, before GST)", type: "currency", min: 0, showWhen: hasItems },
+    { name: "discount", label: "Discount each time (before GST)", type: "currency", min: 0, showWhen: hasItems },
     { name: "amount", label: "Before GST", type: "currency", computed: true },
     { name: "taxTotal", label: "GST", type: "currency", computed: true },
     { name: "total", label: "Each time", type: "currency", computed: true },
@@ -315,7 +328,7 @@ export const recurringModule: ModuleDefinition = {
   beforeSave: (data) => {
     const items = (data.items as LineItem[] | undefined) ?? [];
     const t = discountedTotals(items, data.discount);
-    return { ...data, items, discount: t.discount || null, amount: t.taxable, taxTotal: t.taxTotal, total: t.total };
+    return { ...data, items, discount: t.discount || null, amount: t.taxable, taxTotal: t.taxTotal, total: t.total, currency: currencyOf(data), fxRate: currencyOf(data) === "INR" ? null : data.fxRate };
   },
   actions: [
     {
@@ -427,6 +440,11 @@ export const paymentsModule: ModuleDefinition = {
       required: true,
       reference: { module: "invoices", labelField: "invoiceNumber" },
       showWhen: (v) => v.direction !== "paid",
+      // A payment is in its invoice's currency.
+      fill: async (inv) => ({
+        values: { currency: currencyOf(inv), fxRate: inv.fxRate ?? "" },
+        note: currencyOf(inv) === "INR" ? undefined : `This invoice is in ${currencyOf(inv)}: enter the amount received in ${currencyOf(inv)}, and the exchange rate you actually got.`,
+      }),
     },
     {
       name: "billId",
@@ -437,6 +455,8 @@ export const paymentsModule: ModuleDefinition = {
       showWhen: (v) => v.direction === "paid",
     },
     { name: "date", label: "Date", type: "date", required: true, defaultValue: () => todayISO() },
+    { ...currencyField, showWhen: (v) => v.direction !== "paid", help: "Set from the invoice." },
+    { ...fxRateField, showWhen: (v) => v.direction !== "paid" && currencyOf(v) !== "INR" },
     { name: "amount", label: "Amount", type: "currency", required: true, min: 0 },
     { name: "mode", label: "Mode", type: "select", list: "paymentModes", defaultValue: "Bank transfer" },
     { name: "reference", label: "Transaction / UTR no.", type: "text" },
@@ -454,12 +474,13 @@ export const paymentsModule: ModuleDefinition = {
     const snap = await getDoc(doc(db(), target, id));
     if (!snap.exists()) return null;
     const d = snap.data();
+    if (received && currencyOf(v) !== currencyOf(d)) return `This invoice is in ${currencyOf(d)}. Record the payment in ${currencyOf(d)} too.`;
     // When editing, this payment is already counted in the balance.
     const already = record && (received ? record.invoiceId : record.billId) === id ? Number(record.amount) || 0 : 0;
     const due = Math.round(((Number(d.balance ?? d.total) || 0) + already) * 100) / 100;
     if (amount > due + 0.009)
       return due > 0
-        ? `That's more than the balance due of ${formatCurrency(due)} on this ${received ? "invoice" : "bill"}. Check the amount.`
+        ? `That's more than the balance due of ${formatCurrency(due, false, received ? currencyOf(d) : "INR")} on this ${received ? "invoice" : "bill"}. Check the amount.`
         : `This ${received ? "invoice" : "bill"} is already fully paid.`;
     return null;
   },
@@ -473,6 +494,9 @@ export const paymentsModule: ModuleDefinition = {
       billId: received ? null : data.billId,
       billIdLabel: received ? null : data.billIdLabel,
       against: received ? `Invoice ${data.invoiceIdLabel ?? ""}` : `Bill ${data.billIdLabel ?? ""}`,
+      // Bills to suppliers stay in rupees.
+      currency: received ? currencyOf(data) : "INR",
+      fxRate: received && currencyOf(data) !== "INR" ? data.fxRate : null,
     };
   },
   afterChange: async (data) => {

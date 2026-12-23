@@ -131,6 +131,7 @@ const BUSINESS_FIELDS: { key: keyof BusinessSettings; label: string; placeholder
   { key: "accountName", label: "Account name" },
   { key: "accountNumber", label: "Account number" },
   { key: "ifsc", label: "IFSC" },
+  { key: "swift", label: "SWIFT / BIC code", help: "For clients paying from abroad. Shown on quotes, proposals and invoices in a foreign currency." },
   { key: "supportPhone", label: "Helpline number", help: "Shown on the Help & support page." },
   { key: "supportEmail", label: "Support email", help: "Shown on the Help & support page." },
 ];

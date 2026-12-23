@@ -12,6 +12,7 @@ import { projectsModule } from "@/config/modules/projects";
 import { ESTIMATE_STATUS } from "@/config/modules/sales";
 import { canRead, type ModuleKey } from "@/config/roles";
 import { useModuleRecords } from "@/hooks/useCollection";
+import { inBase } from "@/lib/currency";
 import { cn } from "@/lib/cn";
 import { asList, formatCurrency, formatDate, todayISO } from "@/lib/format";
 import type { BaseRecord } from "@/types";
@@ -83,10 +84,11 @@ export function Reports() {
   const years = Array.from({ length: Math.max(1, thisFy - 2024 + 1) }, (_, i) => thisFy - i);
 
   const data: Data = {
-    invoices: invoices.data,
+    // Everything in rupees: foreign-currency invoices and quotes at their exchange rate.
+    invoices: invoices.data.map(inBase),
     purchases: purchases.data,
     expenses: expenses.data,
-    estimates: estimates.data,
+    estimates: estimates.data.map(inBase),
     leads: leads.data,
     projects: projects.data,
     timesheets: timesheets.data,

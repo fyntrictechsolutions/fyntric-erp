@@ -1,4 +1,5 @@
-import type { SelectOption } from "./types";
+import { BASE_CURRENCY, CURRENCY_OPTIONS, isForeign } from "@/lib/currency";
+import type { FieldDefinition, SelectOption } from "./types";
 
 /** Fixed workflow options. Editable lists (departments, sources, categories…) live in Settings > Lists. */
 
@@ -35,3 +36,23 @@ export function docNumber(prefix: string): string {
   const d = new Date();
   return `${prefix || "DOC"}-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}-${Math.floor(1000 + Math.random() * 9000)}`;
 }
+
+/** The currency a quote, invoice or payment is in. Saved records without one are in rupees. */
+export const currencyField: FieldDefinition = {
+  name: "currency",
+  label: "Currency",
+  type: "select",
+  defaultValue: BASE_CURRENCY,
+  options: CURRENCY_OPTIONS,
+};
+
+/** Rupees for one unit of a foreign currency, so reports and the dashboard can add it up in ₹. */
+export const fxRateField: FieldDefinition = {
+  name: "fxRate",
+  label: "Exchange rate (₹ for 1 unit)",
+  type: "number",
+  required: true,
+  min: 0,
+  showWhen: (v) => isForeign(v.currency),
+  help: "Only for reports and the dashboard, which show everything in rupees. The client sees the amounts in the currency above.",
+};

@@ -120,6 +120,8 @@ export interface DocFields {
   revisionNote?: string;
   /** Proposals: total project cost. Filled from the estimate's one-time total; can be typed in. */
   totalPrice?: number | null;
+  /** Proposals: the currency of every amount on it (INR when not set). */
+  currency?: string;
   /** Proposals: show the estimate's lines as well as the total. */
   showItems?: boolean;
   /** Proposals: payment milestones as a share of the total. */
@@ -610,7 +612,7 @@ export async function moveLeadDocsToClient(leadId: string, clientId: string, cli
 export interface SharedCopy {
   doc: DocFields;
   business: Pick<BusinessSettings, "name" | "address" | "phone" | "email" | "website" | "gstin" | "logo"> &
-    Partial<Pick<BusinessSettings, "upiId" | "bankName" | "accountName" | "accountNumber" | "ifsc">>;
+    Partial<Pick<BusinessSettings, "upiId" | "bankName" | "accountName" | "accountNumber" | "ifsc" | "swift">>;
   /** Company profile: the case studies shown as portfolio highlights. */
   highlights?: { title: string; summary?: string; image?: string | null; link?: string | null }[];
   sharedAt: number;
@@ -641,7 +643,7 @@ export async function shareDoc(d: SalesDoc, business: BusinessSettings, highligh
       website: business.website,
       gstin: business.gstin,
       logo: business.logo,
-      ...(pay ? { upiId: business.upiId, bankName: business.bankName, accountName: business.accountName, accountNumber: business.accountNumber, ifsc: business.ifsc } : {}),
+      ...(pay ? { upiId: business.upiId, bankName: business.bankName, accountName: business.accountName, accountNumber: business.accountNumber, ifsc: business.ifsc, swift: business.swift } : {}),
     },
     ...(highlights ? { highlights } : {}),
     sharedAt: Date.now(),

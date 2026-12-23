@@ -13,6 +13,7 @@ import { hasRole, permissionFor, rolesLabel } from "@/config/roles";
 import { useLiveQuery, useModuleRecords } from "@/hooks/useCollection";
 import { db } from "@/lib/firebase";
 import { formatCurrency, formatDate, monthOf, todayISO } from "@/lib/format";
+import { currencyOf, inBase } from "@/lib/currency";
 import { daysUntil, REMIND_DAYS } from "@/lib/recurring";
 import { isCoolingOff, type ExitDoc } from "@/lib/resignation";
 import type { BaseRecord } from "@/types";
@@ -50,13 +51,15 @@ export function Dashboard() {
   const invoices = useModuleRecords("invoices", profile);
   const expenses = useModuleRecords("expenses", profile);
   const paymentsQ = useModuleRecords("payments", profile);
-  const payments = paymentsQ.allowed ? paymentsQ.data : null;
+  // Foreign-currency invoices and payments count in rupees, at their exchange rate.
+  const invoicesInr = useMemo(() => invoices.data.map(inBase), [invoices.data]);
+  const payments = useMemo(() => (paymentsQ.allowed ? paymentsQ.data.map(inBase) : null), [paymentsQ.allowed, paymentsQ.data]);
 
   const stats = useMemo(() => {
     const activeProjects = projects.data.filter((p) => p.status === "in_progress" || p.status === "planning");
     const openLeads = leads.data.filter((l) => l.stage !== "won" && l.stage !== "lost");
-    const outstanding = invoices.data.filter((i) => i.status === "sent" || i.status === "overdue" || i.status === "partial");
-    const collected = collectedIn(thisMonth, invoices.data, payments);
+    const outstanding = invoicesInr.filter((i) => i.status === "sent" || i.status === "overdue" || i.status === "partial");
+    const collected = collectedIn(thisMonth, invoicesInr, payments);
     return {
       activeProjects,
       openLeads,
@@ -68,7 +71,7 @@ export function Dashboard() {
       hoursThisMonth: sum(timesheets.data.filter((t) => monthOf(t.date) === thisMonth), "hours"),
       expensesThisMonth: sum(expenses.data.filter((e) => monthOf(e.date) === thisMonth && e.status !== "rejected"), "amount"),
     };
-  }, [projects.data, leads.data, invoices.data, payments, employees.data, attendance.data, leave.data, timesheets.data, expenses.data, thisMonth, today]);
+  }, [projects.data, leads.data, invoicesInr, payments, employees.data, attendance.data, leave.data, timesheets.data, expenses.data, thisMonth, today]);
 
   const greeting = greet();
   const leaveIsMine = leave.allowed && !reviewsLeave;
@@ -148,12 +151,12 @@ export function Dashboard() {
         )}
 
         {leads.allowed && <PipelineCard leads={leads.data} />}
-        {!leads.allowed && invoices.allowed && <RevenueCard invoices={invoices.data} payments={payments} />}
+        {!leads.allowed && invoices.allowed && <RevenueCard invoices={invoicesInr} payments={payments} />}
       </div>
 
       {leads.allowed && invoices.allowed && profile.role !== "client" && (
         <div className="mt-6">
-          <RevenueCard invoices={invoices.data} payments={payments} />
+          <RevenueCard invoices={invoicesInr} payments={payments} />
         </div>
       )}
     </div>
@@ -259,7 +262,7 @@ function DueForBilling() {
               <Link href={`/finance/invoices?new=1&recurringId=${encodeURIComponent(r.id)}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-tint">
                 <span className="min-w-0">
                   <span className="font-medium text-foreground">{String(r.title ?? "Recurring charge")}</span>
-                  <span className="text-muted"> · {String(r.clientIdLabel ?? "")} · {formatCurrency(r.total)} · </span>
+                  <span className="text-muted"> · {String(r.clientIdLabel ?? "")} · {formatCurrency(r.total, false, currencyOf(r))} · </span>
                   <span className={days < 0 ? "font-medium text-red-600" : "text-muted"}>{when}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-accent">

@@ -36,6 +36,7 @@ example come from `aiPrompt()` and `exampleProposal()` there, so they always mat
     }
   ],
   "amcPercent": 15,
+  "currency": "INR",
   "showPaymentMethods": true
 }
 ```
@@ -44,6 +45,8 @@ example come from `aiPrompt()` and `exampleProposal()` there, so they always mat
 - A row's own `"rate"` overrides the block rate. Each list of milestones should add up to 100.
 - Optional `"discount": { "type": "amount" | "percent", "value": 50000, "note": "Launch offer" }` comes off the final amount
   (milestone amounts follow the discounted total; the AMC stays on the full development cost).
+- Optional `"currency"`: `INR` (default), `USD`, `AED`, `SAR`, `QAR`, `KWD`, `OMR`, `BHD`, `EUR` or `GBP`. Every amount is
+  in that currency; foreign-currency proposals leave out the UPI box and show the SWIFT code from Settings.
 - `client` only fills gaps: the lead's or client's saved details win.
 - Section bodies: blank line = paragraph, `- ` bullets, `1. ` numbered, `## ` sub-heading, `| a | b |` table rows
   (first row is the header), `> ` note, `**bold**`. `[price]` on its own line places the price table.

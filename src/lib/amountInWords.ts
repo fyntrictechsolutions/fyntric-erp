@@ -1,3 +1,5 @@
+import { currencyInfo } from "@/lib/currency";
+
 const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
 const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
 
@@ -28,10 +30,29 @@ function integerWords(n: number): string {
   return parts.join(" ");
 }
 
-/** e.g. 7500.5 → "Rupees Seven Thousand Five Hundred and Fifty Paise Only" */
-export function amountInWords(value: unknown) {
-  const amount = Math.round((Number(value) || 0) * 100) / 100;
-  const rupees = Math.floor(amount);
-  const paise = Math.round((amount - rupees) * 100);
-  return `Rupees ${integerWords(rupees)}${paise ? ` and ${belowHundred(paise)} Paise` : ""} Only`;
+/** Whole number in the international system: billion, million, thousand. */
+function internationalWords(n: number): string {
+  if (n === 0) return "Zero";
+  const parts: string[] = [];
+  for (const [size, name] of [[1e9, "Billion"], [1e6, "Million"], [1e3, "Thousand"]] as const) {
+    const q = Math.floor(n / size);
+    if (q) parts.push(`${internationalWords(q)} ${name}`);
+    n %= size;
+  }
+  if (n) parts.push(belowThousand(n));
+  return parts.join(" ");
+}
+
+/**
+ * e.g. 7500.5 → "Rupees Seven Thousand Five Hundred and Fifty Paise Only";
+ * with "KWD", 1250.5 → "Kuwaiti Dinars One Thousand Two Hundred Fifty and Five Hundred Fils Only".
+ */
+export function amountInWords(value: unknown, currency: unknown = "INR") {
+  const c = currencyInfo(currency);
+  const scale = 10 ** c.decimals;
+  const amount = Math.round((Number(value) || 0) * scale) / scale;
+  const whole = Math.floor(amount);
+  const minor = Math.round((amount - whole) * scale);
+  const words = c.code === "INR" ? integerWords(whole) : internationalWords(whole);
+  return `${c.major} ${words}${minor ? ` and ${belowThousand(minor)} ${c.minor}` : ""} Only`;
 }
