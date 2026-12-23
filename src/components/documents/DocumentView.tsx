@@ -1,7 +1,8 @@
 "use client";
 
+import { ProposalImportDialog } from "./ProposalImport";
 import { SharePdfButton } from "@/components/common/SharePdfButton";
-import { ArrowDown, ArrowUp, CheckCircle2, CopyPlus, FileCheck2, ImagePlus, Pencil, Plus, Printer, Share2, Trash2, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, CopyPlus, FileCheck2, FileJson, ImagePlus, Pencil, Plus, Printer, Share2, Trash2, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -50,6 +51,7 @@ function DocumentView({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [signing, setSigning] = useState(false);
+  const [fromJson, setFromJson] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (loading) return <Loading />;
@@ -120,6 +122,11 @@ function DocumentView({ id }: { id: string }) {
                   <CopyPlus className="size-4" /> New revision
                 </Button>
               )}
+              {canEdit && d.kind === "proposal" && deal && d.status !== "superseded" && d.status !== "signed" && (
+                <Button variant="secondary" onClick={() => setFromJson(true)}>
+                  <FileJson className="size-4" /> New revision from JSON
+                </Button>
+              )}
               {canEdit && deal && d.status !== "signed" && d.status !== "superseded" && (
                 <Button variant="secondary" onClick={() => setSigning(true)}>
                   <CheckCircle2 className="size-4" /> Mark {KINDS[d.kind].signed.toLowerCase()}
@@ -176,6 +183,7 @@ function DocumentView({ id }: { id: string }) {
       )}
 
       {sharing && <ShareDialog doc={d} to={to} onClose={() => setSharing(false)} />}
+      {fromJson && <ProposalImportDialog revise={d} onClose={() => setFromJson(false)} />}
       {signing && <SignDialog d={d} onClose={() => setSigning(false)} />}
     </div>
   );
