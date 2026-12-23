@@ -11,14 +11,14 @@ import { inputClasses } from "@/components/ui/fieldStyles";
 import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/cn";
 import { formatCurrency } from "@/lib/format";
-import { aiPrompt, exampleProposal, importProposal, parseProposalJson } from "@/lib/proposalJson";
-import { blockTotal, proposalTotal, type DealContext } from "@/lib/salesDocs";
+import { aiPrompt, exampleProposal, importAsRevision, importProposal, parseProposalJson } from "@/lib/proposalJson";
+import { blockTotal, proposalTotal, type DealContext, type SalesDoc } from "@/lib/salesDocs";
 
 /**
  * Proposal / SOW from JSON: copy the prompt into an AI tool with the requirement, paste (or upload) the JSON it
  * returns, and the ERP saves it as a normal draft proposal for this lead, client or project.
  */
-export function ProposalImportDialog({ ctx, onClose }: { ctx: DealContext; onClose: () => void }) {
+export function ProposalImportDialog({ ctx, revise, onClose }: { ctx?: DealContext; revise?: SalesDoc; onClose: () => void }) {
   const profile = useProfile();
   const settings = useSettings();
   const router = useRouter();
@@ -62,7 +62,7 @@ export function ProposalImportDialog({ ctx, onClose }: { ctx: DealContext; onClo
     setBusy(true);
     setError(null);
     try {
-      const id = await importProposal(parsed, ctx, profile);
+      const id = revise ? await importAsRevision(parsed, revise, profile) : await importProposal(parsed, ctx!, profile);
       router.push(`/crm/documents/view?id=${id}`);
     } catch (e) {
       setError(friendlyError(e));
@@ -75,12 +75,12 @@ export function ProposalImportDialog({ ctx, onClose }: { ctx: DealContext; onClo
       open
       wide
       onClose={onClose}
-      title="Proposal / SOW from JSON"
+      title={revise ? `New revision of ${revise.number} from JSON` : "Proposal / SOW from JSON"}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button onClick={() => void create()} disabled={!parsed || busy}>
-            <FileJson className="size-4" /> {busy ? "Creating…" : "Create proposal"}
+            <FileJson className="size-4" /> {busy ? "Creating…" : revise ? `Create Rev. ${(revise.version ?? 1) + 1}` : "Create proposal"}
           </Button>
         </>
       }
@@ -139,7 +139,11 @@ export function ProposalImportDialog({ ctx, onClose }: { ctx: DealContext; onClo
                       {parsed!.notes.map((n) => <li key={n}>{n}</li>)}
                     </ul>
                   )}
-                  <p className="mt-2 text-xs text-subtle">It&apos;s saved as a draft for {ctx.party.name || "this client"}. You can edit everything afterwards, like any proposal.</p>
+                  <p className="mt-2 text-xs text-subtle">
+                    {revise
+                      ? `It's saved as Rev. ${(revise.version ?? 1) + 1} of ${revise.number}, a draft, and Rev. ${revise.version ?? 1} is marked replaced. You can edit everything afterwards, like any proposal.`
+                      : `It's saved as a draft for ${ctx?.party.name || "this client"}. You can edit everything afterwards, like any proposal.`}
+                  </p>
                 </div>
               )
             )}

@@ -584,11 +584,14 @@ export async function reinstateVersion(d: SalesDoc) {
   await saveDoc(d.id, { status, supersededBy: null, statusBeforeSupersede: null });
 }
 
-/** A new revision of a proposal: the same content as version n+1; the old one is marked replaced. */
-export async function reviseProposal(d: SalesDoc, profile: UserProfile): Promise<string> {
+/**
+ * A new revision of a proposal: the same content as version n+1 (or new content, e.g. from JSON, in `content`);
+ * the old one is marked replaced.
+ */
+export async function reviseProposal(d: SalesDoc, profile: UserProfile, content: Partial<SalesDoc> = {}): Promise<string> {
   const { id, shareToken, sharedAt, signedBy, signedOn, signedTitle, signedFiles, createdAt, updatedAt, userId, userName, createdBy, ...rest } = d;
   void shareToken; void sharedAt; void signedBy; void signedOn; void signedTitle; void signedFiles; void createdAt; void updatedAt; void userId; void userName; void createdBy;
-  const ref = await loggedAdd(collection(db(), "documents"), { ...rest, status: "draft", version: (d.version ?? 1) + 1, previousId: id, date: todayISO(), validUntil: addDays(todayISO(), VALID_DAYS), revisionNote: "", shareToken: null, sharedAt: null, supersededBy: null, statusBeforeSupersede: null, ...stamp(profile) });
+  const ref = await loggedAdd(collection(db(), "documents"), { ...rest, status: "draft", version: (d.version ?? 1) + 1, previousId: id, date: todayISO(), validUntil: addDays(todayISO(), VALID_DAYS), revisionNote: "", ...content, shareToken: null, sharedAt: null, supersededBy: null, statusBeforeSupersede: null, ...stamp(profile) });
   // Remember what it was, so deleting the new revision can put it back exactly.
   await saveDoc(id, { status: "superseded", supersededBy: ref.id, statusBeforeSupersede: d.status });
   return ref.id;

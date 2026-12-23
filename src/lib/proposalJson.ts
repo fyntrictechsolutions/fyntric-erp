@@ -14,12 +14,14 @@ import {
   DEFAULT_SUBTITLE,
   defaultSections,
   KINDS,
+  reviseProposal,
   type CostBlock,
   type CostRow,
   type DealContext,
   type DocFields,
   type Fact,
   type Milestone,
+  type SalesDoc,
   type Section,
 } from "@/lib/salesDocs";
 
@@ -257,4 +259,22 @@ export async function importProposal(parsed: ReturnType<typeof parseProposalJson
     updatedAt: now,
   });
   return ref.id;
+}
+
+/**
+ * Saves an imported proposal as the next revision of an existing one: same number, client and links, the JSON's
+ * content. The current version is marked replaced, as with New revision. Returns the new revision's id.
+ */
+export async function importAsRevision(parsed: ReturnType<typeof parseProposalJson>, current: SalesDoc, profile: UserProfile): Promise<string> {
+  // The proposal's own client details win; the JSON fills the gaps.
+  const party = { ...Object.fromEntries(Object.entries(parsed.client ?? {}).filter(([, v]) => v)), ...Object.fromEntries(Object.entries(current.party ?? {}).filter(([, v]) => v)) } as SalesDoc["party"];
+  return reviseProposal(current, profile, {
+    ...parsed.fields,
+    party: { ...party, name: party?.name ?? "" },
+    // The price now comes from the JSON, not from a quick estimate.
+    items: [],
+    estimateId: null,
+    estimateNumber: null,
+    importedFrom: "json",
+  } as Partial<SalesDoc>);
 }
