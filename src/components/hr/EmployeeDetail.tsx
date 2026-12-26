@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { attendanceModule, employeesModule, leaveModule } from "@/config/modules/hr";
 import { APPROVAL_STATUS } from "@/config/modules/options";
-import { canRead } from "@/config/roles";
+import { canRead, hasRole } from "@/config/roles";
 import { useRecord } from "@/hooks/useCollection";
 import { moduleAccess } from "@/lib/access";
 import { buildDayMap, daysInMonth, type DayInfo, type DayStatus, eachDate, iso } from "@/lib/attendanceCalendar";
@@ -23,6 +23,7 @@ import { breaksOf, describeBreaks, openBreak, workedHours } from "@/lib/attendan
 import { formatDate, nowTime, todayISO } from "@/lib/format";
 import { MonthlyReportButton } from "./MonthlyReport";
 import { usePersonRecords } from "@/hooks/usePersonRecords";
+import { PersonalDocuments } from "./PersonalDocuments";
 import { SalaryTab } from "./SalaryTab";
 import { ExitTab } from "./ExitTab";
 import type { BaseRecord } from "@/types";
@@ -82,6 +83,16 @@ function EmployeeDetail({ id }: { id: string }) {
           <RecordFields module={employeesModule} record={employee} role={profile.role} />
           {Boolean(employee.accountEmail) && (
             <p className="mt-5 text-xs text-subtle">Signs in as {String(employee.accountEmail)}</p>
+          )}
+          {hasRole(profile, "admin", "hr_manager") && (
+            <section className="mt-6 border-t border-line pt-5">
+              <h3 className="mb-2 font-display text-base font-semibold text-foreground">Documents and certificates</h3>
+              <PersonalDocuments
+                owner={{ ownerType: "employee", ownerId: employee.id }}
+                linked={typeof employee.candidateId === "string" && employee.candidateId ? { ownerType: "candidate", ownerId: employee.candidateId } : null}
+                canEdit
+              />
+            </section>
           )}
         </Card>
       ) : tab === "attendance" ? (
