@@ -7,9 +7,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { ShareInvite } from "@/components/admin/UsersAdmin";
 import { useProfile } from "@/components/auth/AuthProvider";
+import { PersonalDocuments } from "./PersonalDocuments";
 import { CandidateAptitude } from "@/components/hr/CandidateAptitude";
 import { BackLink, DetailGrid, Loading, NotFound, RecordFields, Tabs, WithRecordId } from "@/components/common/DetailShell";
-import { FileList } from "@/components/common/FileList";
 import { NoAccess } from "@/components/resource/ModulePage";
 import { friendlyError, RecordEditor } from "@/components/resource/RecordEditor";
 import { ReferenceSelect } from "@/components/resource/ReferenceSelect";
@@ -39,7 +39,7 @@ export function CandidateDetailPage() {
   return <WithRecordId>{(id) => <CandidateDetail id={id} />}</WithRecordId>;
 }
 
-type Tab = "details" | "aptitude" | "interviews";
+type Tab = "details" | "aptitude" | "interviews" | "final";
 
 export interface Interview {
   interviewerId?: string | null;
@@ -113,6 +113,7 @@ function CandidateDetail({ id }: { id: string }) {
           { value: "details", label: "Basic details" },
           { value: "aptitude", label: "Aptitude test" },
           { value: "interviews", label: "Interview schedule" },
+          { value: "final", label: "Final process" },
         ]}
         value={tab}
         onChange={setTab}
@@ -124,13 +125,14 @@ function CandidateDetail({ id }: { id: string }) {
         </Card>
       ) : tab === "aptitude" ? (
         <CandidateAptitude candidate={c} canEdit={canEdit} />
-      ) : (
+      ) : tab === "interviews" ? (
         <div className="space-y-6">
           {INTERVIEW_PHASES.map((p) => (
             <PhaseCard key={p.key} candidate={c} phase={p.key} label={p.label} canEdit={canEdit} />
           ))}
-          <FinalProcess candidate={c} canEdit={canEdit} />
         </div>
+      ) : (
+        <FinalProcess candidate={c} canEdit={canEdit} />
       )}
 
       {editing && <RecordEditor module={candidatesModule} record={c} onClose={() => setEditing(false)} />}
@@ -406,8 +408,12 @@ function FinalProcess({ candidate: c, canEdit }: { candidate: BaseRecord; canEdi
 
       <div className="space-y-6">
         <section>
-          <h3 className="mb-2 text-sm font-semibold text-foreground">Certificates</h3>
-          <FileList ownerType="candidate" ownerId={c.id} kind="certificate" canEdit={canEdit} emptyText="No certificates uploaded yet." />
+          <h3 className="mb-2 text-sm font-semibold text-foreground">Documents and certificates</h3>
+          <PersonalDocuments
+            owner={{ ownerType: "candidate", ownerId: c.id }}
+            linked={hiredEmployeeId ? { ownerType: "employee", ownerId: hiredEmployeeId } : null}
+            canEdit={canEdit}
+          />
         </section>
 
         <section className="border-t border-line pt-5">
@@ -448,11 +454,6 @@ function FinalProcess({ candidate: c, canEdit }: { candidate: BaseRecord; canEdi
           ) : (
             <p className="text-sm text-muted">No offer yet.</p>
           )}
-        </section>
-
-        <section className="border-t border-line pt-5">
-          <h3 className="mb-2 text-sm font-semibold text-foreground">Signed offer letter</h3>
-          <FileList ownerType="candidate" ownerId={c.id} kind="signedOffer" canEdit={canEdit} multiple={false} emptyText="Upload the scanned copy once the candidate signs it." />
         </section>
 
         <section className="border-t border-line pt-5">
