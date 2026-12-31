@@ -1,7 +1,7 @@
 "use client";
 
 import { collection, query, where } from "firebase/firestore";
-import { CalendarCheck, CalendarOff, ChevronRight, FileText, FolderKanban, LogOut, Receipt, Repeat, Target, Timer, Users } from "lucide-react";
+import { Cake, CalendarCheck, CalendarOff, ChevronRight, FileText, FolderKanban, LogOut, Receipt, Repeat, Target, Timer, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { useProfile } from "@/components/auth/AuthProvider";
@@ -14,6 +14,7 @@ import { useLiveQuery, useModuleRecords } from "@/hooks/useCollection";
 import { db } from "@/lib/firebase";
 import { formatCurrency, formatDate, monthOf, todayISO } from "@/lib/format";
 import { currencyOf, inBase } from "@/lib/currency";
+import { BIRTHDAY_DAYS_AHEAD, missingBirthdays, upcomingBirthdays } from "@/lib/birthdays";
 import { daysUntil, REMIND_DAYS } from "@/lib/recurring";
 import { isCoolingOff, type ExitDoc } from "@/lib/resignation";
 import type { BaseRecord } from "@/types";
@@ -85,6 +86,9 @@ export function Dashboard() {
 
       {reviewsLeave && <NewResignations />}
       {permissionFor(profile, "recurring").update !== "none" && <DueForBilling />}
+      {employees.allowed && hasRole(profile, "admin", "hr_manager", "project_manager") && (
+        <Birthdays employees={employees.data} today={today} showMissing={hasRole(profile, "admin", "hr_manager")} canEdit={permissionFor(profile, "employees").update !== "none"} />
+      )}
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {projects.allowed && (
@@ -300,6 +304,59 @@ function NewResignations() {
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+/** Team birthdays today and in the coming week, from each employee's Date of birth. */
+function Birthdays({ employees, today, showMissing, canEdit }: { employees: BaseRecord[]; today: string; showMissing: boolean; canEdit: boolean }) {
+  const upcoming = upcomingBirthdays(employees, today);
+  const missing = showMissing ? missingBirthdays(employees) : [];
+  if (!upcoming.length && !missing.length) return null;
+  const todays = upcoming.filter((b) => b.inDays === 0);
+  return (
+    <Card className="mb-6 border-pink-500/40 bg-pink-500/5">
+      <div className="flex items-center gap-2 px-5 pt-4 text-sm font-semibold text-foreground">
+        <Cake className="size-4 text-pink-600" />
+        {todays.length
+          ? `Birthday today: ${todays.map((b) => String(b.person.fullName ?? "Team member")).join(", ")}`
+          : upcoming.length
+            ? `Birthdays in the next ${BIRTHDAY_DAYS_AHEAD} days`
+            : "Birthdays"}
+      </div>
+      {upcoming.length > 0 && (
+        <ul className="divide-y divide-line">
+          {upcoming.map((b) => (
+            <li key={b.person.id}>
+              <Link href={`/hr/employees/view?id=${b.person.id}`} className="flex items-center justify-between gap-3 px-5 py-3 text-sm hover:bg-tint">
+                <span className="min-w-0">
+                  <span className="font-medium text-foreground">{String(b.person.fullName ?? "Team member")}</span>
+                  <span className="text-muted">
+                    {b.person.designation ? ` · ${String(b.person.designation)}` : ""} ·{" "}
+                  </span>
+                  <span className={b.inDays === 0 ? "font-medium text-pink-700 dark:text-pink-300" : "text-muted"}>
+                    {b.inDays === 0 ? "today" : b.inDays === 1 ? "tomorrow" : formatDate(b.on)}
+                    {b.turns ? ` (turns ${b.turns})` : ""}
+                  </span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-subtle" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {missing.length > 0 && (
+        <p className="px-5 py-3 text-xs text-muted">
+          No date of birth saved for {missing.length === 1 ? "1 team member" : `${missing.length} team members`}:{" "}
+          {missing.slice(0, 6).map((e, i) => (
+            <span key={e.id}>
+              {i > 0 && ", "}
+              <Link href={`/hr/employees/view?id=${e.id}`} className="font-medium text-accent hover:underline">{String(e.fullName ?? "Team member")}</Link>
+            </span>
+          ))}
+          {missing.length > 6 ? ` and ${missing.length - 6} more` : ""}. {canEdit ? "Add it under Edit details." : "An admin can add it under Edit details."}
+        </p>
+      )}
     </Card>
   );
 }

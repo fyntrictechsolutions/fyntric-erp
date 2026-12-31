@@ -2,6 +2,7 @@ import { breakMinutes, breaksOf, openBreak, workedHours, type WorkBreak } from "
 import { daysInclusive } from "@/lib/format";
 import { addDays } from "@/config/modules/options";
 import { daysUntil, REMIND_DAYS } from "@/lib/recurring";
+import { upcomingBirthdays } from "@/lib/birthdays";
 import { newId, stamp, type Data } from "./firestore";
 import {
   actsAs, createLogged, DATE, has, ifAllowed, local, matches, mustGet, need, oneOf, pick, readableProjects, str, updateLogged, type Tool, type ToolContext,
@@ -389,7 +390,7 @@ export const WORK_TOOLS: Tool[] = [
     name: "daily_summary",
     title: "Summary of the day",
     description:
-      "One look at the day for the person using Claude: their check-in, follow-ups due today and overdue, project tasks overdue or due soon (theirs, or all for managers), invoices overdue or due this week, recurring charges coming up, pending leave to approve, and who's checked in today. Each part appears only if their role can see it.",
+      "One look at the day for the person using Claude: their check-in, follow-ups due today and overdue, project tasks overdue or due soon (theirs, or all for managers), invoices overdue or due this week, recurring charges coming up, pending leave to approve, who's checked in today, and team birthdays in the next 7 days. Each part appears only if their role can see it.",
     inputSchema: { type: "object", properties: { daysAhead: { type: "integer", minimum: 0, maximum: 14, default: 3, description: "How far ahead to count tasks and invoices as due soon" } } },
     annotations: { readOnlyHint: true },
     run: async (args, ctx) => {
@@ -460,6 +461,9 @@ export const WORK_TOOLS: Tool[] = [
             onLeave: onLeave.map((l) => ({ name: l.userName, leaveType: l.leaveType, until: l.toDate })),
           };
         });
+        out.birthdays = await ifAllowed(async () =>
+          upcomingBirthdays(await fs.list("employees"), today).map((b) => ({ name: b.person.fullName, date: b.on, inDays: b.inDays, turns: b.turns })),
+        );
       }
       return out;
     },
